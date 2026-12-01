@@ -46,6 +46,19 @@ export interface GameDef {
   points: (p: Parsed) => number;
   /** build a Parsed from a manually-entered number (failed = gave up / X) */
   fromManual: (value: number, failed?: boolean) => Parsed;
+  /** When the next puzzle appears. Absent = midnight in the player's own timezone. */
+  rollover?: Rollover;
+  /** The YYYY-MM-DD this result's puzzle belongs to, if the share text says. `near` is today. */
+  puzzleDate?: (p: Parsed, near: string) => string | undefined;
+}
+
+/**
+ * A fixed clock some games run on. `releaseHour` is for games that put out the next day's
+ * puzzle early: given that next day (YYYY-MM-DD), the hour in `zone` the day before when it appears.
+ */
+export interface Rollover {
+  zone: string;
+  releaseHour?: (nextDay: string) => number;
 }
 
 // ---------- helpers ----------
@@ -56,6 +69,34 @@ const GUESS_POINTS = [0, 100, 90, 75, 60, 40, 20]; // index = guesses, 7+/X = 0
 const guessPoints = (g: number, failed?: boolean) => (failed || g > 6 ? 0 : GUESS_POINTS[g] ?? 0);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ---------- days (YYYY-MM-DD strings, no timezone of their own) ----------
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoDay = (y: number, m: number, d: number) => `${y}-${pad2(m)}-${pad2(d)}`;
+export const shiftDay = (day: string, n: number) => {
+  const [y, m, d] = day.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return isoDay(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+};
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const monthIndex = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1; // 0 = unknown
+
+/** Puzzle #n → its day, counting from one known puzzle (`n0` was played on `day0`). */
+const byNumber = (n0: number, day0: string) => (p: Parsed) => {
+  const n = parseInt(p.puzzle ?? '', 10);
+  return Number.isFinite(n) ? shiftDay(day0, n - n0) : undefined;
+};
+/** "November 30" → the nearest Nov 30 to `near` (share texts that leave out the year). */
+const byMonthDay = (label: string | undefined, near: string) => {
+  const m = label?.match(/([A-Za-z]+)\s+(\d{1,2})/);
+  const mon = m ? monthIndex(m[1]) : 0;
+  if (!m || !mon) return undefined;
+  const y = Number(near.slice(0, 4));
+  return [y - 1, y, y + 1].map((yy) => isoDay(yy, mon, Number(m[2])))
+    .sort((a, b) => Math.abs(daysBetween(a, near)) - Math.abs(daysBetween(b, near)))[0];
+};
+const EASTERN = 'America/New_York';
 
 /** First emoji-strip line (3+ emoji, starts with one) that isn't the header line. */
 function emojiRow(t: string, header: RegExp): string | undefined {
@@ -70,8 +111,9 @@ const YEASTIMATE_MAX = 3500;  // 7 questions, about 500 each
 
 const guessGame = (
   id: string, name: string, emoji: string, url: string, blurb: string, theme: GameTheme,
-  re: RegExp, detect: (t: string) => boolean,
+  re: RegExp, detect: (t: string) => boolean, extra: Partial<GameDef> = {},
 ): GameDef => ({
+  ...extra,
   id, name, emoji, url, blurb, theme, lowerIsBetter: true, verified: true,
   manual: { label: 'Guesses', min: 1, max: 6, failLabel: 'Didn’t get it (X)' },
   detect,
@@ -109,6 +151,7 @@ export const GAMES: GameDef[] = [
     },
     points: (p) => clamp(p.score / 10),
     fromManual: (v) => ({ score: v, display: String(v) }),
+    puzzleDate: (p, near) => byMonthDay(p.puzzle, near),
   },
   {
     // Krillion #126 🦐
@@ -138,6 +181,8 @@ export const GAMES: GameDef[] = [
     },
     points: (p) => clamp((p.score / KRILLION_MAX) * 100),
     fromManual: (v) => ({ score: v, display: `${v} pts`, meta: { depth: v * 10 } }),
+    rollover: { zone: EASTERN }, // new dive at midnight Eastern, wherever you are
+    puzzleDate: byNumber(138, '2026-11-30'),
   },
   {
     // Yeastimate #25 · 1,393
@@ -165,6 +210,7 @@ export const GAMES: GameDef[] = [
     },
     points: (p) => clamp((p.score / YEASTIMATE_MAX) * 100),
     fromManual: (v) => ({ score: v, display: v.toLocaleString('en-US') }),
+    puzzleDate: byNumber(37, '2026-11-30'),
   },
   {
     // Plain Game #026 — ✈️ 1,742 m
@@ -196,7 +242,8 @@ export const GAMES: GameDef[] = [
   guessGame('wordle', 'Wordle', '🟩', 'https://www.nytimes.com/games/wordle',
     'Six tries, five letters.',
     { bg: '#538D4E', fg: '#FFFFFF', accent: '#C9B458', motif: 'tiles' },
-    /wordle\s+#?\s*([\d.,]+)\s+([1-6xX])\/6(\*)?/i, (t) => /\bwordle\s+#?\s*[\d.,]+\s+[1-6xX]\/6/i.test(t)),
+    /wordle\s+#?\s*([\d.,]+)\s+([1-6xX])\/6(\*)?/i, (t) => /\bwordle\s+#?\s*[\d.,]+\s+[1-6xX]\/6/i.test(t),
+    { puzzleDate: byNumber(1990, '2026-11-30') }),
   {
     id: 'connections', name: 'Connections', emoji: '🟪', url: 'https://www.nytimes.com/games/connections',
     blurb: 'Sixteen words, four groups.',
@@ -225,6 +272,7 @@ export const GAMES: GameDef[] = [
       score: failed ? 4 : v, failed,
       display: failed ? 'Unsolved' : v === 0 ? 'Perfect' : plural(v, 'mistake'), meta: { solved: failed ? 0 : 4 },
     }),
+    puzzleDate: byNumber(1268, '2026-11-30'),
   },
   {
     id: 'strands', name: 'Strands', emoji: '🧵', url: 'https://www.nytimes.com/games/strands',
@@ -241,6 +289,7 @@ export const GAMES: GameDef[] = [
     },
     points: (p) => clamp(100 - p.score * 15),
     fromManual: (v) => ({ score: v, display: v === 0 ? 'No hints' : plural(v, 'hint') }),
+    puzzleDate: byNumber(600, '2025-10-24'),
   },
   {
     id: 'mini', name: 'The Mini', emoji: '⏱️', url: 'https://www.nytimes.com/crosswords/game/mini',
@@ -257,11 +306,14 @@ export const GAMES: GameDef[] = [
     },
     points: (p) => clamp(100 - ((p.score - 20) * 100) / 280, 5, 100),
     fromManual: (v) => ({ score: v, display: mmss(v) }),
+    // NYT puts out the next Mini the evening before: 6pm Eastern for Sat/Sun puzzles, 10pm otherwise.
+    rollover: { zone: EASTERN, releaseHour: (next) => ([0, 6].includes(new Date(next).getUTCDay()) ? 18 : 22) },
   },
   guessGame('worldle', 'Worldle', '🗺️', 'https://worldle.teuteuf.fr',
     'Guess the country from its outline.',
     { bg: '#1F2A44', fg: '#F2F5FF', accent: '#3BB273', motif: 'globe' },
-    /#?worldle\s+#?\s*([\d,]+)[^\n]*?\s([1-6xX])\/6/i, (t) => /#?worldle\s+#?\s*\d/i.test(t)),
+    /#?worldle\s+#?\s*([\d,]+)[^\n]*?\s([1-6xX])\/6/i, (t) => /#?worldle\s+#?\s*\d/i.test(t),
+    { puzzleDate: byNumber(1774, '2026-11-30') }),
   {
     id: 'globle', name: 'Globle', emoji: '🌍', url: 'https://globle-game.com',
     blurb: 'Hot and cold, country by country.',
@@ -273,10 +325,16 @@ export const GAMES: GameDef[] = [
       const m = t.match(/=\s*(\d+)/) ?? t.match(/(\d+)\s*guess/i);
       if (!m) return null;
       const g = parseInt(m[1], 10);
-      return { score: g, display: `${g} ${g === 1 ? 'guess' : 'guesses'}` };
+      const date = t.match(/([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})/);
+      return { score: g, display: `${g} ${g === 1 ? 'guess' : 'guesses'}`, puzzle: date?.[0] };
     },
     points: (p) => clamp(100 - (p.score - 1) * 8, 5, 100),
     fromManual: (v) => ({ score: v, display: `${v} ${v === 1 ? 'guess' : 'guesses'}` }),
+    puzzleDate: (p) => {
+      const m = p.puzzle?.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+      const mon = m ? monthIndex(m[1]) : 0;
+      return m && mon ? isoDay(Number(m[3]), mon, Number(m[2])) : undefined;
+    },
   },
   {
     id: 'timeguessr', name: 'TimeGuessr', emoji: '⏳', url: 'https://timeguessr.com',
@@ -313,6 +371,7 @@ export const GAMES: GameDef[] = [
     },
     points: (p) => guessPoints(p.score, p.failed),
     fromManual: (v, failed) => ({ score: failed ? 7 : v, display: `${failed ? 'X' : v}/6`, failed }),
+    puzzleDate: byNumber(1725, '2026-11-30'),
   },
 ];
 
@@ -346,4 +405,60 @@ export function manualScore(gameId: string, value: number, failed = false): Pars
   if (!def || !Number.isFinite(value)) return null;
   const v = clamp(value, def.manual.min, def.manual.max);
   return finish(def, { ...def.fromManual(v, failed), meta: { ...(def.fromManual(v, failed).meta ?? {}), manual: true } });
+}
+
+// ---------- which day a score counts for ----------
+// A score belongs to its puzzle's day, and only today's puzzle can be posted. "Today" is by
+// the game's own clock: most games roll over at the player's midnight, a few (Krillion, the
+// Mini) run on Eastern time. Shared by the app and the Shortcut's Edge Function.
+
+/** Used when we don't know the player's timezone yet. */
+export const DEFAULT_ZONE = 'America/Toronto';
+
+export const isZone = (zone: unknown): zone is string => {
+  if (typeof zone !== 'string' || !zone) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
+};
+
+/** The calendar day and hour at `now` in `zone`. */
+function clockIn(zone: string, now: Date): { day: string; hour: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map((x) => [x.type, x.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) % 24 };
+}
+
+/** Today's puzzle day for this game, for a player in `playerZone`. */
+export function gameToday(gameId: string, playerZone: string, now = new Date()): string {
+  const r = GAME_MAP[gameId]?.rollover;
+  const { day, hour } = clockIn(r?.zone ?? (isZone(playerZone) ? playerZone : DEFAULT_ZONE), now);
+  if (r?.releaseHour && hour >= r.releaseHour(shiftDay(day, 1))) return shiftDay(day, 1);
+  return day;
+}
+
+/** The day this result's puzzle belongs to, if the share text tells us. */
+export function puzzleDay(r: ParseResult, near: string): string | undefined {
+  return GAME_MAP[r.gameId]?.puzzleDate?.(r, near);
+}
+
+export type DayCheck =
+  | { ok: true; day: string; today: string; from: 'puzzle' | 'clock' }
+  | { ok: false; day: string; today: string; message: string };
+
+const shortDay = (day: string) => {
+  const [, m, d] = day.split('-').map(Number);
+  return `${MONTHS[m - 1][0].toUpperCase()}${MONTHS[m - 1].slice(1)} ${d}`;
+};
+
+/** Which day to file this score under, or why it can't be posted. */
+export function scoreDay(r: ParseResult, playerZone: string, now = new Date()): DayCheck {
+  const today = gameToday(r.gameId, playerZone, now);
+  const day = puzzleDay(r, today);
+  if (!day) return { ok: true, day: today, today, from: 'clock' };
+  if (day === today) return { ok: true, day, today, from: 'puzzle' };
+  const name = GAME_MAP[r.gameId]?.name ?? 'This';
+  return {
+    ok: false, day, today,
+    message: `That’s the ${shortDay(day)} ${name}. Only today’s (${shortDay(today)}) can be posted.`,
+  };
 }

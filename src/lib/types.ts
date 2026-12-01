@@ -4,6 +4,11 @@ export interface Profile {
   avatar: string;
   color: string;
   onboarded: boolean;
+  /** IANA timezone saved from the browser; null until the app has been opened since it was added. */
+  timezone?: string | null;
+  /** Today's card: games added on top of your leagues' games, and games hidden from it. */
+  card_add?: string[];
+  card_hide?: string[];
 }
 
 export interface League {

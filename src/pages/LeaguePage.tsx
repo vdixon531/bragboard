@@ -11,7 +11,7 @@ import { dayBoards, standings } from '../lib/standings';
 import { firstScoreDay, pointsRace, rankRace } from '../lib/series';
 import { LineRace } from '../components/LineRace';
 import { RankRace } from '../components/RankRace';
-import { AWARDS, leagueAwards } from '../lib/awards';
+import { AWARDS, crownHolder, leagueAwards } from '../lib/awards';
 import type { League, Member, Score } from '../lib/types';
 import { Avatar, AwardBadge, CopyButton, Medal, Podium, Shell, Spinner, gameVars } from '../components/ui';
 import { GamePicker, ThemePicker } from './NewLeague';
@@ -72,13 +72,17 @@ export default function LeaguePage() {
     return () => { clearTimeout(timer); void supabase.removeChannel(ch); };
   }, [id, memberKey]);
 
-  const profiles = useMemo(() => new Map(members.map((m) => [m.user_id, m.profile])), [members]);
   const memberIds = useMemo(() => members.map((m) => m.user_id), [members]);
   const games = league?.games ?? [];
+  const awards = useMemo(() => leagueAwards(scores, memberIds, games, today()), [scores, memberIds, games]);
+  // The crown holder wears 👑 after their name everywhere in this league.
+  const crown = crownHolder(awards);
+  const profiles = useMemo(() => new Map(members.map((m) => [
+    m.user_id, m.user_id === crown ? { ...m.profile, display_name: `${m.profile.display_name} 👑` } : m.profile,
+  ])), [members, crown]);
   const [from, to] = periodRange(period, period === 'today' ? day : today());
   const table = useMemo(() => standings(scores, memberIds, games, from, to), [scores, memberIds, games, from, to]);
   const boards = useMemo(() => dayBoards(scores, games, day), [scores, games, day]);
-  const awards = useMemo(() => leagueAwards(scores, memberIds, games, today()), [scores, memberIds, games]);
   // All time: running points total by week, ending today.
   const race = useMemo(() => {
     if (period !== 'all') return null;
@@ -229,7 +233,7 @@ export default function LeaguePage() {
             })}
           </div>
           {waiting.length > 0 && day === today() && (
-            <p className="waiting">⏳ Still waiting on {waiting.map((m) => m.profile.display_name).join(', ')}</p>
+            <p className="waiting">⏳ Still waiting on {waiting.map((m) => profiles.get(m.user_id)?.display_name).join(', ')}</p>
           )}
         </section>
       )}
@@ -254,7 +258,7 @@ export default function LeaguePage() {
           <div className="cabinet">
             {cabinet.map(({ m, counts }) => (
               <div key={m.user_id} className="shelf">
-                <span className="who"><Avatar profile={m.profile} size={28} /> {m.profile.display_name}</span>
+                <span className="who"><Avatar profile={m.profile} size={28} /> {profiles.get(m.user_id)?.display_name}</span>
                 <div className="shelf-items">
                   {counts.map(([k, n]) => (
                     <span key={k} className={`trophy tone-${AWARDS[k].tone}`} title={`${AWARDS[k].title}: ${AWARDS[k].desc}`}>
