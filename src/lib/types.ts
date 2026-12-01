@@ -4,6 +4,8 @@ export interface Profile {
   avatar: string;
   color: string;
   onboarded: boolean;
+  /** IANA timezone saved from the browser; null until the app has been opened since it was added. */
+  timezone?: string | null;
 }
 
 export interface League {

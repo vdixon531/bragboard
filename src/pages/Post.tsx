@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { GAMES, getGame, manualScore, parseShare, type ParseResult } from '@shared/games';
+import { GAMES, getGame, manualScore, parseShare, scoreDay, type ParseResult } from '@shared/games';
 import { useAuth } from '../lib/auth';
 import { myLeagues, scoresFor, submitScore, leagueMembers } from '../lib/api';
-import { today } from '../lib/dates';
+import { browserZone } from '../lib/dates';
 import { rankBoard } from '../lib/standings';
 import { scoreAwardKeys } from '../lib/awards';
 import type { Score } from '../lib/types';
@@ -30,7 +30,6 @@ export default function Post() {
   const [manualFailed, setManualFailed] = useState(false);
   const [pasteNote, setPasteNote] = useState('');
   const autoRan = useRef(false);
-  const day = today();
 
   const parsed = useMemo(() => parseShare(text), [text]);
 
@@ -47,9 +46,12 @@ export default function Post() {
 
   async function post(p: ParseResult, raw: string, replace = false) {
     if (!session) return;
+    // Same rule as the Shortcut: a score goes on its puzzle's day, and only today's can be posted.
+    const check = scoreDay(p, browserZone());
+    if (!check.ok) { setState({ kind: 'error', message: check.message }); return; }
     setState({ kind: 'posting' });
     try {
-      const out = await submitScore(session.user.id, p, day, raw, replace);
+      const out = await submitScore(session.user.id, p, check.day, raw, replace);
       if (out.status === 'duplicate') { setState({ kind: 'duplicate', parsed: p, existing: out.existing, raw }); return; }
       const ranks = await rankIn(out.score);
       setState({ kind: 'done', score: { ...out.score, awardKeys: scoreAwardKeys(out.score) }, ranks });

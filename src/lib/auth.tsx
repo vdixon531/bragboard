@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { getProfile } from './api';
+import { getProfile, updateProfile } from './api';
+import { browserZone } from './dates';
 import type { Profile } from './types';
 
 interface AuthState {
@@ -23,7 +24,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) { setProfile(null); return; }
     try {
-      setProfile(await getProfile(s.user.id));
+      const p = await getProfile(s.user.id);
+      setProfile(p);
+      // Keep the saved timezone current so Shortcut posts land on the right day.
+      const zone = browserZone();
+      if (p && zone && p.timezone !== zone) void updateProfile(s.user.id, { timezone: zone }).catch(() => {});
     } catch {
       setProfile(null);
     }
