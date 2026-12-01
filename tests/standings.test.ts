@@ -31,7 +31,9 @@ describe('standings', () => {
 });
 
 describe('leagueAwards', () => {
-  it('gives crown, sweep, early bird and a 3-day streak', () => {
+  // One good day earns the score awards and the sweep. Not the crown (needs three straight
+  // wins), and posting early or three days running no longer earns anything.
+  it('gives sweep and score awards for one big day', () => {
     const scores = [
       s('a', 'maptap', '2026-11-16', 50), s('a', 'maptap', '2026-11-17', 50),
       s('a', 'maptap', '2026-11-18', 95, { score: 950, created_at: '2026-11-18T08:00:00' }),
@@ -41,6 +43,6 @@ describe('leagueAwards', () => {
     ];
     const keys = leagueAwards(scores, ['a', 'b'], ['maptap', 'wordle'], '2026-11-18')
       .filter((x) => x.day === '2026-11-18' && x.userId === 'a').map((x) => x.key).sort();
-    expect(keys).toEqual(['ace', 'atlas', 'crown', 'early', 'streak3', 'sweep']);
+    expect(keys).toEqual(['ace', 'atlas', 'sweep']);
   });
 });

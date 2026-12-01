@@ -72,7 +72,7 @@ code, .mono { font-family: var(--f-mono); font-size: .9em; }
   max-width: 640px; margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 8px 0;
-  display: flex; flex-direction: column; gap: 22px;
+  display: flex; flex-direction: column; gap: 40px;
 }
 .page.wide { max-width: 880px; }
 .tabbar {
@@ -100,7 +100,9 @@ code, .mono { font-family: var(--f-mono); font-size: .9em; }
 .card.narrow { width: min(460px, 100%); }
 .card.warn { background: var(--warn-bg); box-shadow: none; }
 .card.tip { background: var(--accent-soft); border-color: transparent; box-shadow: none; }
-.section-title { font: 700 1.05rem var(--f-display); letter-spacing: -.01em; margin-bottom: 10px; }
+.section-title { font: 700 1.05rem var(--f-display); letter-spacing: -.01em; margin-bottom: 14px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.section-head .section-title { margin-bottom: 0; }
 .eyebrow { text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; font-weight: 700; opacity: .85; }
 
 label { font-weight: 600; font-size: .9rem; }
@@ -127,6 +129,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .btn.ghost { background: transparent; }
 .btn.small { padding: 7px 12px; font-size: .82rem; }
 .btn.big { padding: 15px 22px; font-size: 1.05rem; }
+.btn.icon-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; font: 800 1.5rem/1 var(--f-display); }
 .btn.danger { color: var(--bad); }
 .btn.danger:not(.ghost) { background: var(--bad); color: #fff; border-color: var(--bad); }
 .btn.on-game { background: var(--g-fg); color: var(--g-bg); border-color: var(--g-fg); }
@@ -215,6 +218,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .tt-name { font-weight: 700; }
 .tt-score { font: 700 1.05rem var(--f-mono); }
 .today-tile.todo .tt-score { font: 600 .85rem var(--f-body); color: var(--muted); }
+.today-tile.editing { animation: none; }
+.today-tile.add {
+  font: inherit; cursor: pointer; place-content: center; justify-items: center; text-align: center;
+  background: transparent; color: var(--muted); border: 2px dashed var(--line);
+}
+.tt-remove {
+  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; font-weight: 800; font-size: .8rem;
+  background: var(--ink); color: var(--bg);
+}
+.add-picker { margin-top: 12px; display: grid; gap: 10px; }
+.add-picker .game-chip { border: 0; cursor: pointer; font: inherit; }
 .tt-check { position: absolute; top: 10px; right: 12px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--g-fg); color: var(--g-bg); font-weight: 800; font-size: .8rem; animation: pop .4s ease both; }
 
 .league-list { display: grid; gap: 10px; margin-bottom: 14px; }
@@ -225,6 +240,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .league-card:active { transform: scale(.98); }
 .lc-name { font: 800 1.3rem var(--f-display); letter-spacing: -.01em; min-width: 0; }
 .lc-games { font-size: 1.15rem; letter-spacing: .1em; white-space: nowrap; }
+/* Your place today, against yesterday. Sits on a white pill so the colours read on any game's card. */
+.lc-place {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); font: 800 1.2rem var(--f-display); font-variant-numeric: tabular-nums;
+}
+.lc-place.up { color: var(--good); }
+.lc-place.down { color: var(--bad); }
+.lc-place.same { color: var(--muted); }
+.lc-place span { font-size: .85em; }
 .join-inline { display: flex; gap: 8px; flex: 1; min-width: 220px; }
 .join-inline input { text-transform: uppercase; font-family: var(--f-mono); letter-spacing: .15em; }
 
