@@ -117,7 +117,6 @@ export default function LeaguePage() {
     for (const a of awards) if (a.userId === m.user_id) counts.set(a.key, (counts.get(a.key) ?? 0) + 1);
     return { m, counts: [...counts.entries()].sort((a, b) => b[1] - a[1]) };
   }).filter((c) => c.counts.length);
-  const waiting = members.filter((m) => !games.every((g) => boards[g]?.some((r) => r.score.user_id === m.user_id)));
 
   async function invite() {
     const data = { title: `Join ${league!.name} on Bragboard`, text: `Join my daily games league “${league!.name}” on Bragboard`, url: inviteUrl };
@@ -205,13 +204,10 @@ export default function LeaguePage() {
           <h2 className="section-title">Game by game</h2>
           <div className="boards">
             {games.map((gid) => (
-              <GameCard key={gid} gameId={gid} board={boards[gid] ?? []} memberCount={members.length}
+              <GameCard key={gid} gameId={gid} board={boards[gid] ?? []}
                 scores={scores} memberIds={memberIds} profiles={profiles} me={me} />
             ))}
           </div>
-          {waiting.length > 0 && day === today() && (
-            <p className="waiting">⏳ Still waiting on {waiting.map((m) => profiles.get(m.user_id)?.display_name).join(', ')}</p>
-          )}
         </section>
       )}
 
