@@ -61,16 +61,27 @@ export function standings(scores: Score[], memberIds: string[], games: string[],
   return list;
 }
 
+/** How far back (days before today) the carried-over daily order starts, for Home and the Week / Month chart. */
+export const PLACE_HISTORY_DAYS = 60;
+
+export interface CarriedDay {
+  day: string;
+  /** Everyone, best first, at the end of this day. */
+  order: string[];
+  /** Points each person scored that day; people who didn't post are missing. */
+  points: Map<string, number>;
+}
+
 /**
  * Daily places that carry over: everyone who has posted on a day ranks above everyone who hasn't
- * (by that day's total, ties keeping the earlier order), and people who haven't posted keep the
+ * (by that day's own points, ties keeping the earlier order), and people who haven't posted keep the
  * previous day's order. Starts from `memberIds` in the order given (join order) on `from`.
- * Returns each member's place (1 = top) on `to` and the day before.
+ * Returns one entry per day from `from` to `to`. Shared by the Home tiles and the Week / Month chart.
  */
-export function carriedPlaces(
+export function carriedDays(
   scores: Score[], memberIds: string[], games: string[], from: string, to: string,
   addDays: (s: string, n: number) => string,
-): { today: Map<string, number>; yesterday: Map<string, number> } {
+): CarriedDay[] {
   const members = new Set(memberIds);
   const totals = new Map<string, Map<string, number>>(); // day -> user -> points
   for (const s of scores) {
@@ -79,15 +90,25 @@ export function carriedPlaces(
     day.set(s.user_id, (day.get(s.user_id) ?? 0) + s.points);
     totals.set(s.day, day);
   }
+  const out: CarriedDay[] = [];
   let order = [...memberIds];
-  let prev = order;
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    prev = order;
-    const day = totals.get(d);
-    if (!day) continue;
+    const day = totals.get(d) ?? new Map<string, number>();
     const posted = order.filter((u) => day.has(u)).sort((a, b) => day.get(b)! - day.get(a)!); // stable: ties keep order
     order = [...posted, ...order.filter((u) => !day.has(u))];
+    out.push({ day: d, order, points: day });
   }
+  return out;
+}
+
+/** Each member's carried-over place (1 = top) on `to` and the day before. See carriedDays. */
+export function carriedPlaces(
+  scores: Score[], memberIds: string[], games: string[], from: string, to: string,
+  addDays: (s: string, n: number) => string,
+): { today: Map<string, number>; yesterday: Map<string, number> } {
+  const days = carriedDays(scores, memberIds, games, from, to, addDays);
+  const order = days[days.length - 1]?.order ?? memberIds;
+  const prev = days[days.length - 2]?.order ?? memberIds;
   const places = (list: string[]) => new Map(list.map((u, i) => [u, i + 1]));
   return { today: places(order), yesterday: places(prev) };
 }

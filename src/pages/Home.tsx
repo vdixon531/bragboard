@@ -4,15 +4,13 @@ import { GAMES, getGame } from '@shared/games';
 import { useAuth } from '../lib/auth';
 import { leagueMembers, myLeagues, myScoresOn, scoresFor, updateProfile } from '../lib/api';
 import { addDays, today } from '../lib/dates';
-import { carriedPlaces } from '../lib/standings';
+import { PLACE_HISTORY_DAYS, carriedPlaces } from '../lib/standings';
 import type { League, Score } from '../lib/types';
 import { Avatar, Shell, Spinner, gameVars } from '../components/ui';
 import { markPhoneSetupSeen, phoneSetupSeen } from '../components/PhoneSetup';
 
 /** Your place in a league today and yesterday (1 = top). */
 interface Place { now: number; before: number }
-/** How far back the carried-over daily order is worked out from. */
-const PLACE_HISTORY_DAYS = 60;
 
 async function placeIn(l: League, me: string): Promise<Place | null> {
   const ids = (await leagueMembers(l.id)).map((m) => m.user_id); // join order
