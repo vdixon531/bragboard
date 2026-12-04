@@ -1,18 +1,21 @@
 import type { Score } from './types';
 import { addDays, weekStart } from './dates';
-import { standings } from './standings';
 
 export type Bucket = 'day' | 'week';
 
 export interface RaceLine { userId: string; values: number[] }
-export interface Race { xs: string[]; bucket: Bucket; lines: RaceLine[] }
+/** `cumulative`: each value is the running total so far; otherwise it's just that day's (or week's) points. */
+export interface Race { xs: string[]; bucket: Bucket; cumulative: boolean; lines: RaceLine[] }
 
 /**
- * Running points totals per player, for the line graph.
+ * Points per player, for the line graph: running totals when `cumulative`, otherwise each day's (or
+ * week's) points on their own, with 0 where someone didn't post.
  * x points run from `from` to `to` (inclusive), one per day or one per week (keyed by the week's Monday).
  * Players with no scores in the range are left off.
  */
-export function pointsRace(scores: Score[], memberIds: string[], games: string[], from: string, to: string, bucket: Bucket): Race {
+export function pointsRace(
+  scores: Score[], memberIds: string[], games: string[], from: string, to: string, bucket: Bucket, cumulative = true,
+): Race {
   const members = new Set(memberIds);
   const inRange = scores.filter((s) => s.day >= from && s.day <= to && games.includes(s.game_id) && members.has(s.user_id));
 
@@ -33,9 +36,9 @@ export function pointsRace(scores: Score[], memberIds: string[], games: string[]
 
   const lines: RaceLine[] = memberIds.filter((id) => perBucket.has(id)).map((userId) => {
     let run = 0;
-    return { userId, values: perBucket.get(userId)!.map((v) => Math.round((run += v))) };
+    return { userId, values: perBucket.get(userId)!.map((v) => Math.round(cumulative ? (run += v) : v)) };
   });
-  return { xs, bucket, lines };
+  return { xs, bucket, cumulative, lines };
 }
 
 /** First day any member scored in these games, or null. Used as the start of the all-time graph. */
@@ -47,38 +50,4 @@ export function firstScoreDay(scores: Score[], memberIds: string[], games: strin
     if (first === null || s.day < first) first = s.day;
   }
   return first;
-}
-
-export interface RankLine {
-  userId: string;
-  /** 1-based position in the running standings at the end of each day; null before their first score. */
-  ranks: (number | null)[];
-  /** Running points total at the end of each day (null where `ranks` is null). */
-  totals: (number | null)[];
-}
-export interface RankRace { xs: string[]; places: number; lines: RankLine[] }
-
-/**
- * Position in the period's standings at the end of each day, for the bump chart.
- * x points run every day from `from` to `to` (pass today as `to`, so the axis ends now). Positions use the standings table's order (points, then wins, then average), so the line
- * on the last day matches the table below. Players join the chart on the day they first score.
- */
-export function rankRace(scores: Score[], memberIds: string[], games: string[], from: string, to: string): RankRace {
-  const xs: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) xs.push(d);
-
-  const lines = new Map<string, RankLine>(memberIds.map((id) => [id, {
-    userId: id, ranks: new Array(xs.length).fill(null), totals: new Array(xs.length).fill(null),
-  }]));
-  let places = 0;
-  for (let i = 0; i < xs.length; i++) {
-    const table = standings(scores, memberIds, games, from, xs[i]).filter((s) => s.played > 0);
-    places = Math.max(places, table.length);
-    table.forEach((s, k) => {
-      const l = lines.get(s.userId)!;
-      l.ranks[i] = k + 1;
-      l.totals[i] = s.total;
-    });
-  }
-  return { xs, places, lines: [...lines.values()].filter((l) => l.ranks.some((r) => r !== null)) };
 }

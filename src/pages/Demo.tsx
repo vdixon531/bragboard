@@ -7,8 +7,7 @@ import { scoreAwardKeys } from '../lib/awards';
 import type { Score } from '../lib/types';
 import { Celebration } from '../components/Celebration';
 import { LineRace } from '../components/LineRace';
-import { pointsRace, rankRace } from '../lib/series';
-import { RankRace } from '../components/RankRace';
+import { pointsRace } from '../lib/series';
 import { addDays, today, weekStart, monthStart } from '../lib/dates';
 import type { Profile } from '../lib/types';
 
@@ -40,9 +39,9 @@ function ChartDemo({ period, still, since }: { period: string; still: boolean; s
   const profiles = new Map(FAKE.map((p) => [p.id, p]));
   return (
     <div className="page wide" style={{ paddingTop: 24 }}>
-      {period === 'all'
-        ? <LineRace race={pointsRace(scores, ids, ['wordle'], start, end, 'week')} profiles={profiles} me="me" animate={!still} />
-        : <RankRace race={rankRace(scores, ids, ['wordle'], start, end)} profiles={profiles} me="me" animate={!still} />}
+      <LineRace race={period === 'all'
+        ? pointsRace(scores, ids, ['wordle'], start, end, 'week')
+        : pointsRace(scores, ids, ['wordle'], start, end, 'day', false)} profiles={profiles} me="me" animate={!still} />
     </div>
   );
 }

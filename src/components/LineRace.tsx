@@ -37,7 +37,7 @@ function spread(ys: number[], gap: number, lo: number, hi: number): number[] {
 }
 
 /**
- * Running points total per player, one line each, coloured by the player's colour with their avatar riding the tip.
+ * Points per player (running totals, or each day's points on their own; see Race.cumulative), one line each, coloured by the player's colour with their avatar riding the tip.
  * `animate` draws the lines in left-to-right on mount only; data updates afterwards just redraw.
  */
 export function LineRace({ race, profiles, animate, me }: {
@@ -113,9 +113,10 @@ export function LineRace({ race, profiles, animate, me }: {
   }
 
   const leader = order.length ? race.lines[order[order.length - 1]] : null;
-  const summary = leader
-    ? `Running points total. ${profiles.get(leader.userId)?.display_name ?? 'Leader'} leads with ${leader.values[n - 1]} points.`
-    : 'Running points total.';
+  const what = race.cumulative ? 'Running points total' : 'Points each day';
+  const summary = !leader ? `${what}.` : race.cumulative
+    ? `${what}. ${profiles.get(leader.userId)?.display_name ?? 'Leader'} leads with ${leader.values[n - 1]} points.`
+    : `${what}. ${profiles.get(leader.userId)?.display_name ?? 'Top scorer'} scored most on the last day, ${leader.values[n - 1]} points.`;
 
   const hoverRows = hover === null ? [] : race.lines
     .map((l) => ({ l, v: l.values[hover] }))
