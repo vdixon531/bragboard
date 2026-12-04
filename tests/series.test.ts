@@ -27,6 +27,20 @@ describe('pointsRace', () => {
     ]);
   });
 
+  it('Week / Month: each day is that day’s points alone, not a running total', () => {
+    const scores = [
+      s('a', 'wordle', '2026-11-16', 90), s('a', 'maptap', '2026-11-16', 10), // Mon: 100
+      s('a', 'wordle', '2026-11-17', 60),                                   // Tue: 60
+      s('b', 'wordle', '2026-11-16', 40), s('b', 'wordle', '2026-11-18', 70), // b skips Tue
+    ];
+    const r = pointsRace(scores, ['a', 'b'], games, '2026-11-16', '2026-11-18', 'day', false);
+    expect(r.cumulative).toBe(false);
+    expect(r.lines).toEqual([
+      { userId: 'a', values: [100, 60, 0] },
+      { userId: 'b', values: [40, 0, 70] },
+    ]);
+  });
+
   it('buckets by week (Monday keys) for all time', () => {
     const scores = [s('a', 'wordle', '2026-11-04', 50), s('a', 'wordle', '2026-11-08', 25), s('a', 'wordle', '2026-11-20', 10)];
     const r = pointsRace(scores, ['a'], games, '2026-11-04', '2026-11-24', 'week');
