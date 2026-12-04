@@ -452,11 +452,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 /* Game by game cards flip to all-time stats: tap to turn, scroll to turn back (see GameCard). */
 .flip-card { perspective: 1100px; }
 /* Every card in a league is the same height: one 36px row per slot (members up to 6, plus the "+N" line),
-   or the stats back (238px), whichever is taller. Rows are a fixed height so the sum is exact. */
+   or the stats back (260px), whichever is taller. Rows are a fixed height so the sum is exact. */
 .flip-inner {
   --row: 36px; --row-gap: 6px;
   display: grid; cursor: pointer; border-radius: var(--r-lg);
-  height: max(calc(64px + var(--slots, 4) * (var(--row) + var(--row-gap))), 238px);
+  height: max(calc(64px + var(--slots, 4) * (var(--row) + var(--row-gap))), 260px);
   transform-style: preserve-3d; transition: transform .9s cubic-bezier(.45, .05, .2, 1);
   -webkit-tap-highlight-color: transparent;
   touch-action: pan-y; /* sideways swipes come to the card (to flip it); up and down still scrolls the page */
@@ -468,8 +468,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 }
 .flip-face ol { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: var(--row-gap); }
 .flip-face li { height: var(--row); flex: none; padding: 0 8px; }
-/* One score column on every card: right-aligned, wide enough for "10,000 m" and "2 mistakes". */
-.flip-face .bs, .stat-rows .val { flex: none; width: 10ch; text-align: right; white-space: nowrap; overflow: hidden; }
+/* Scores sit flush right on every row and card, each only as wide as it needs, so names keep the room. */
+.flip-face .bs, .stat-rows .val { flex: none; min-width: 3ch; text-align: right; white-space: nowrap; }
 .flip-face li.pending { background: color-mix(in srgb, var(--g-fg) 5%, transparent); }
 .flip-face li.pending > :not(.bs) { opacity: .5; }
 .flip-face li.pending .bs { opacity: .5; }
@@ -493,17 +493,19 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; height: var(--row);
   padding: 0 8px 0 10px; border-radius: 10px; background: color-mix(in srgb, var(--g-fg) 10%, transparent);
 }
-.stat-rows dt { font-size: .82rem; font-weight: 600; opacity: .85; white-space: nowrap; }
+.stat-rows dt { font-size: .76rem; font-weight: 600; opacity: .85; white-space: nowrap; }
 .stat-rows dd { margin: 0; }
-.stat-rows .who-cell { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.stat-rows .who-cell { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-rows .val { font: 700 .9rem var(--f-mono); font-variant-numeric: tabular-nums; }
 /* The viewer's own line: their emoji and name on the left, their numbers spread across the right. */
 .stat-you {
-  display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 10px 2px 0; flex: none; min-height: 40px;
+  display: grid; gap: 4px; margin-top: auto; padding: 10px 2px 0; flex: none; min-height: 62px;
   border-top: 1px solid color-mix(in srgb, var(--g-fg) 22%, transparent);
 }
-.you-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.you-stats { flex: 1; display: flex; justify-content: flex-end; gap: 16px; padding-left: 12px; }
+/* Two lines so the name never fights the numbers: the full name on top, the three stats spread underneath. */
+.you-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 800; }
+.you-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.you-stats { display: flex; justify-content: space-between; gap: 10px; padding-left: 28px; }
 .you-stat { font: 700 .88rem var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .you-stat small { font: 600 .72rem var(--f-body); opacity: .75; }
 .slide-in { animation: rise .35s ease both; }
