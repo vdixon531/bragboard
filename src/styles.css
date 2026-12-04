@@ -444,11 +444,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .stat-rows dd { margin: 0; }
 .stat-rows .who-cell { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .stat-rows .val { font: 700 .9rem var(--f-mono); font-variant-numeric: tabular-nums; }
+/* The viewer's own line: their emoji and name on the left, their numbers spread across the right. */
 .stat-you {
-  margin-top: 2px; padding-top: 10px; font-size: .85rem;
+  display: flex; align-items: center; gap: 12px; margin-top: 2px; padding: 10px 2px 0;
   border-top: 1px solid color-mix(in srgb, var(--g-fg) 22%, transparent);
 }
-.stat-you span { opacity: .9; font-variant-numeric: tabular-nums; }
+.you-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.you-stats { flex: 1; display: flex; justify-content: flex-end; gap: 16px; padding-left: 12px; }
+.you-stat { font: 700 .88rem var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.you-stat small { font: 600 .72rem var(--f-body); opacity: .75; }
 .board-empty { opacity: .7; font-size: .9rem; }
 .slide-in { animation: rise .35s ease both; }
 .waiting { margin-top: 10px; color: var(--muted); font-size: .9rem; }

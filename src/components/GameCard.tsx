@@ -106,15 +106,16 @@ export function GameCard({ gameId, board, memberCount, scores, memberIds, profil
             <div><dt><span aria-hidden>🏆</span> Record</dt><dd className="who-cell">{name(stats.record?.user_id)}</dd><dd className="val">{stats.record?.display ?? '–'}</dd></div>
             <div><dt><span aria-hidden>🥇</span> Most wins</dt><dd className="who-cell">{name(stats.mostWins?.userId)}</dd><dd className="val">{stats.mostWins?.wins ?? '–'}</dd></div>
           </dl>
-          <p className="stat-you">
-            <strong>You</strong>{' '}
-            {stats.me.played === 0 ? <span>· not played yet</span> : (
-              <span>
-                avg {formatAvg(gameId, stats.me.avg!)} · best {stats.me.best?.display} ·{' '}
-                {stats.me.rank ? `${ordinal(stats.me.rank)} by avg` : `${MIN_PLAYS - stats.me.played} more to rank`}
+          <div className="stat-you">
+            <span className="you-name"><span aria-hidden>{profiles.get(me)?.avatar}</span> {profiles.get(me)?.display_name}</span>
+            {stats.me.played === 0 ? <span className="you-stats"><span className="you-stat">not played yet</span></span> : (
+              <span className="you-stats">
+                <span className="you-stat"><small>avg</small> {formatAvg(gameId, stats.me.avg!)}</span>
+                <span className="you-stat"><small>best</small> {stats.me.best?.display}</span>
+                <span className="you-stat">{stats.me.rank ? <>{ordinal(stats.me.rank)} <small>by avg</small></> : <small>{MIN_PLAYS - stats.me.played} more to rank</small>}</span>
               </span>
             )}
-          </p>
+          </div>
         </article>
       </div>
     </div>
