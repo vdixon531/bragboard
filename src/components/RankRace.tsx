@@ -18,10 +18,12 @@ const ease = (t: number) => t * t * (3 - 2 * t);
  * Bump chart of daily rankings: each player's place on every day by that day's points alone, 1st at the top
  * (see dailyRankRace). A hollow dot marks a day they didn't post and kept their place from the day before.
  * The axis runs from the first day shown to today. Lines cross where someone overtakes.
+ * `axis`: 'weekday' labels days Mon, Tue… (Week); 'date' labels them 1, 2, 3… with the month named
+ * underneath (Month), however few days there are so far.
  * `animate` draws the lines in left-to-right on mount only, with avatars riding the tips.
  */
-export function RankRace({ race, profiles, animate, me }: {
-  race: Race; profiles: Map<string, Profile>; animate: boolean; me: string;
+export function RankRace({ race, profiles, animate, me, axis = 'weekday' }: {
+  race: Race; profiles: Map<string, Profile>; animate: boolean; me: string; axis?: 'weekday' | 'date';
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
@@ -57,10 +59,21 @@ export function RankRace({ race, profiles, animate, me }: {
   const places = Math.max(1, race.places);
   const plotW = Math.max(10, w - M.left - M.right);
   const plotH = Math.max(0, (places - 1) * ROW);
-  const H = M.top + plotH + M.bottom;
+  const byDate = axis === 'date';
+  const CAPTION = byDate ? 18 : 0; // room under the day numbers for the month's name
+  const H = M.top + plotH + M.bottom + CAPTION;
   const x = (i: number) => M.left + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
   const y = (rank: number) => M.top + (rank - 1) * ROW;
+  // Too many days for every label and dot: thin the labels out and drop the dots.
   const short = n > 7;
+  const dayLabel = (i: number) => (byDate || short
+    ? fromDay(race.xs[i]).getDate()
+    : fromDay(race.xs[i]).toLocaleDateString(undefined, { weekday: 'short' }));
+  const monthName = (day: string) => fromDay(day).toLocaleDateString(undefined, { month: 'long' });
+  const year = n ? fromDay(race.xs[last]).getFullYear() : 0;
+  const caption = !byDate || !n ? ''
+    : monthName(race.xs[0]) === monthName(race.xs[last]) ? `${monthName(race.xs[last])} ${year}`
+    : `${monthName(race.xs[0])} – ${monthName(race.xs[last])} ${year}`;
 
   const ticksX = useMemo(() => {
     if (!short) return race.xs.map((_, i) => i);
@@ -143,10 +156,11 @@ export function RankRace({ race, profiles, animate, me }: {
               </g>
             ))}
             {ticksX.map((i) => (
-              <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className={i === last ? 'now' : ''}>
-                {short ? fromDay(race.xs[i]).getDate() : fromDay(race.xs[i]).toLocaleDateString(undefined, { weekday: 'short' })}
+              <text key={i} x={x(i)} y={H - 8 - CAPTION} textAnchor="middle" className={i === last ? 'now' : ''}>
+                {dayLabel(i)}
               </text>
             ))}
+            {caption && <text x={M.left + plotW / 2} y={H - 4} textAnchor="middle" className="axis-caption">{caption}</text>}
           </g>
 
           <g clipPath="url(#rank-reveal)">

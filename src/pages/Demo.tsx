@@ -42,7 +42,7 @@ function ChartDemo({ period, still, since }: { period: string; still: boolean; s
     <div className="page wide" style={{ paddingTop: 24 }}>
       {period === 'all'
         ? <LineRace race={pointsRace(scores, ids, ['wordle'], start, end, 'week')} profiles={profiles} me="me" animate={!still} />
-        : <RankRace race={dailyRankRace(scores, ids, ['wordle'], start, start, end)} profiles={profiles} me="me" animate={!still} />}
+        : <RankRace race={dailyRankRace(scores, ids, ['wordle'], start, start, end)} profiles={profiles} me="me" animate={!still} axis={period === 'month' ? 'date' : 'weekday'} />}
     </div>
   );
 }
