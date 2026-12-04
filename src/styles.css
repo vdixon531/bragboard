@@ -505,6 +505,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 /* rank race (Week / Month bump chart of daily rankings) */
 .race-grid text.first { fill: var(--ink); }
 .race-grid text.now { fill: var(--ink); }
+.race-grid text.axis-caption { font-weight: 700; letter-spacing: .02em; }
 .rank-dot { fill: var(--c); stroke: var(--surface); stroke-width: 1.5; }
 @media (prefers-color-scheme: dark) { .rank-dot { fill: color-mix(in oklab, var(--c) 70%, #fff); } }
 .rank-dot.missed { fill: var(--surface); stroke: var(--c); stroke-width: 2; }

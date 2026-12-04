@@ -165,7 +165,7 @@ export default function LeaguePage() {
       {someonePlayed ? (
         <>
           {ranks && ranks.lines.length > 0 ? (
-            <RankRace key={period} race={ranks} profiles={profiles} me={me} animate={!drawn.current.has(period)} />
+            <RankRace key={period} race={ranks} profiles={profiles} me={me} animate={!drawn.current.has(period)} axis={period === 'month' ? 'date' : 'weekday'} />
           ) : race && race.lines.length > 0 ? (
             <LineRace key={period} race={race} profiles={profiles} me={me} animate={!drawn.current.has(period)} />
           ) : (
