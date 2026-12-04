@@ -1,5 +1,6 @@
 import type { Score } from './types';
 import { addDays, weekStart } from './dates';
+import { carriedDays } from './standings';
 
 export type Bucket = 'day' | 'week';
 
@@ -50,4 +51,38 @@ export function firstScoreDay(scores: Score[], memberIds: string[], games: strin
     if (first === null || s.day < first) first = s.day;
   }
   return first;
+}
+
+export interface RankLine {
+  userId: string;
+  /** 1-based place on each day. */
+  ranks: number[];
+  /** Points scored that day, or null if they didn't post. */
+  points: (number | null)[];
+}
+export interface RankRace { xs: string[]; places: number; lines: RankLine[] }
+
+/**
+ * Daily rankings for the Week / Month bump chart: each day ranks people by that day's points alone
+ * (not a running total). Anyone who posted that day ranks above anyone who didn't, and people who
+ * didn't post keep the previous day's order, so the last point matches the place on the Home tile.
+ * The order is worked out from `historyFrom` so the first day shown already carries over.
+ * Everyone who posted at least once since `historyFrom` is shown. People who never posted are left off;
+ * they always sit below everyone who has, so leaving them off doesn't change anyone's place.
+ */
+export function dailyRankRace(
+  scores: Score[], memberIds: string[], games: string[], historyFrom: string, from: string, to: string,
+): RankRace {
+  const all = carriedDays(scores, memberIds, games, historyFrom < from ? historyFrom : from, to, addDays);
+  const shown = memberIds.filter((u) => all.some((d) => d.points.has(u)));
+  const days = all.filter((d) => d.day >= from);
+  const lines: RankLine[] = shown.map((userId) => ({ userId, ranks: [], points: [] }));
+  for (const d of days) {
+    const order = d.order.filter((u) => shown.includes(u));
+    for (const l of lines) {
+      l.ranks.push(order.indexOf(l.userId) + 1);
+      l.points.push(d.points.has(l.userId) ? Math.round(d.points.get(l.userId)!) : null);
+    }
+  }
+  return { xs: days.map((d) => d.day), places: shown.length, lines };
 }

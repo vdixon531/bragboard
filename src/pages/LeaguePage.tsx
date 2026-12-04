@@ -7,9 +7,10 @@ import {
   deleteLeague, deleteScore, getLeague, leagueMembers, removeMember, scoresFor, updateLeague,
 } from '../lib/api';
 import { PERIODS, addDays, periodRange, prettyDay, today, type Period } from '../lib/dates';
-import { dayBoards, standings } from '../lib/standings';
-import { firstScoreDay, pointsRace } from '../lib/series';
+import { PLACE_HISTORY_DAYS, dayBoards, standings } from '../lib/standings';
+import { dailyRankRace, firstScoreDay, pointsRace } from '../lib/series';
 import { LineRace } from '../components/LineRace';
+import { RankRace } from '../components/RankRace';
 import { AWARDS, crownHolder, leagueAwards } from '../lib/awards';
 import type { League, Member, Score } from '../lib/types';
 import { Avatar, AwardBadge, CopyButton, Medal, Podium, Shell, Spinner, gameVars } from '../components/ui';
@@ -82,15 +83,19 @@ export default function LeaguePage() {
   const [from, to] = periodRange(period, period === 'today' ? day : today());
   const table = useMemo(() => standings(scores, memberIds, games, from, to), [scores, memberIds, games, from, to]);
   const boards = useMemo(() => dayBoards(scores, games, day), [scores, games, day]);
-  // Week / Month: each day's points on their own (not a running total), up to today. A league that started
-  // partway through the period starts its axis on its first score instead of the 1st / Monday.
   // All time: running points total by week, ending today.
   const race = useMemo(() => {
-    if (period === 'today') return null;
+    if (period !== 'all') return null;
+    const end = today();
+    return pointsRace(scores, memberIds, games, firstScoreDay(scores, memberIds, games) ?? end, end, 'week');
+  }, [period, scores, memberIds, games]);
+  // Week / Month: daily rankings by each day's own points, up to today, carried over the same way as the
+  // Home tile. A league that started partway through the period starts its axis on its first score.
+  const ranks = useMemo(() => {
+    if (period !== 'week' && period !== 'month') return null;
     const end = today();
     const first = firstScoreDay(scores, memberIds, games);
-    if (period === 'all') return pointsRace(scores, memberIds, games, first ?? end, end, 'week');
-    return pointsRace(scores, memberIds, games, first && first > from ? first : from, end, 'day', false);
+    return dailyRankRace(scores, memberIds, games, addDays(end, -PLACE_HISTORY_DAYS), first && first > from ? first : from, end);
   }, [period, scores, memberIds, games, from]);
   // The draw-in animation plays the first time each tab is opened on this visit.
   const drawn = useRef(new Set<Period>());
@@ -159,7 +164,9 @@ export default function LeaguePage() {
 
       {someonePlayed ? (
         <>
-          {race && race.lines.length > 0 ? (
+          {ranks && ranks.lines.length > 0 ? (
+            <RankRace key={period} race={ranks} profiles={profiles} me={me} animate={!drawn.current.has(period)} />
+          ) : race && race.lines.length > 0 ? (
             <LineRace key={period} race={race} profiles={profiles} me={me} animate={!drawn.current.has(period)} />
           ) : (
             <Podium entries={table.filter((s) => s.played > 0).slice(0, 3).map((s) => ({

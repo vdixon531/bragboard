@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { firstScoreDay, pointsRace } from '../src/lib/series';
+import { dailyRankRace, firstScoreDay, pointsRace } from '../src/lib/series';
+import { carriedPlaces } from '../src/lib/standings';
+import { addDays } from '../src/lib/dates';
 import type { Score } from '../src/lib/types';
 
 let id = 0;
@@ -52,5 +54,51 @@ describe('pointsRace', () => {
     const scores = [s('a', 'wordle', '2026-03-02', 1), s('z', 'wordle', '2026-01-01', 1), s('a', 'connections', '2026-02-01', 1)];
     expect(firstScoreDay(scores, ['a'], games)).toBe('2026-03-02');
     expect(firstScoreDay([], ['a'], games)).toBeNull();
+  });
+});
+
+describe('dailyRankRace (Week / Month)', () => {
+  const games = ['wordle'];
+
+  it('ranks each day by that day’s points alone, not the running total', () => {
+    // a wins big on Monday, but b wins Tuesday: b is 1st on Tuesday even though a leads overall.
+    const scores = [
+      s('a', 'wordle', '2026-11-16', 100), s('b', 'wordle', '2026-11-16', 20),
+      s('a', 'wordle', '2026-11-17', 30), s('b', 'wordle', '2026-11-17', 60),
+    ];
+    const r = dailyRankRace(scores, ['a', 'b'], games, '2026-11-16', '2026-11-16', '2026-11-17');
+    expect(r.xs).toEqual(['2026-11-16', '2026-11-17']);
+    expect(r.places).toBe(2);
+    expect(r.lines).toEqual([
+      { userId: 'a', ranks: [1, 2], points: [100, 30] },
+      { userId: 'b', ranks: [2, 1], points: [20, 60] },
+    ]);
+  });
+
+  it('someone who skips a day drops below everyone who posted, and keeps the earlier order among skippers', () => {
+    const scores = [
+      s('a', 'wordle', '2026-11-16', 90), s('b', 'wordle', '2026-11-16', 80), s('c', 'wordle', '2026-11-16', 70),
+      s('c', 'wordle', '2026-11-17', 10), // only c posts Tuesday, badly
+    ];
+    const r = dailyRankRace(scores, ['a', 'b', 'c'], games, '2026-11-16', '2026-11-16', '2026-11-17');
+    expect(r.lines.map((l) => [l.userId, l.ranks[1], l.points[1]])).toEqual([['a', 2, null], ['b', 3, null], ['c', 1, 10]]);
+  });
+
+  it('leaves off members who never posted, but keeps someone who only posted before the range', () => {
+    const scores = [s('a', 'wordle', '2026-11-16', 50), s('c', 'wordle', '2026-11-02', 99)];
+    const r = dailyRankRace(scores, ['c', 'a', 'b'], games, '2026-11-01', '2026-11-16', '2026-11-16');
+    expect(r.lines.map((l) => [l.userId, l.ranks[0]])).toEqual([['c', 2], ['a', 1]]);
+    expect(r.places).toBe(2);
+  });
+
+  it('its last day matches the Home tile’s place, even when a non-poster this week sits above you', () => {
+    const ids = ['a', 'b', 'c', 'never'];
+    const scores = [
+      s('a', 'wordle', '2026-11-10', 90), s('b', 'wordle', '2026-11-10', 80), s('c', 'wordle', '2026-11-10', 70),
+      s('c', 'wordle', '2026-11-17', 40), // a and b skip the whole range; a still sits above b
+    ];
+    const r = dailyRankRace(scores, ids, games, '2026-11-01', '2026-11-16', '2026-11-18');
+    const home = carriedPlaces(scores, ids, games, '2026-11-01', '2026-11-18', addDays);
+    for (const l of r.lines) expect(l.ranks[l.ranks.length - 1]).toBe(home.today.get(l.userId));
   });
 });
