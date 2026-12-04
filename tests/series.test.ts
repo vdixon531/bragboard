@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyRankRace, firstScoreDay, pointsRace } from '../src/lib/series';
+import { dailyRankRace, firstScoreDay, pointsAxis, pointsRace } from '../src/lib/series';
 import { carriedPlaces } from '../src/lib/standings';
 import { addDays } from '../src/lib/dates';
 import type { Score } from '../src/lib/types';
@@ -100,5 +100,27 @@ describe('dailyRankRace (Week / Month)', () => {
     const r = dailyRankRace(scores, ids, games, '2026-11-01', '2026-11-16', '2026-11-18');
     const home = carriedPlaces(scores, ids, games, '2026-11-01', '2026-11-18', addDays);
     for (const l of r.lines) expect(l.ranks[l.ranks.length - 1]).toBe(home.today.get(l.userId));
+  });
+});
+
+describe('pointsAxis (All time y axis)', () => {
+  it('tops out at the next round gridline, not double the max', () => {
+    expect(pointsAxis(5400)).toEqual({ top: 6000, ticks: [0, 2000, 4000, 6000] });
+    expect(pointsAxis(15000)).toEqual({ top: 20000, ticks: [0, 5000, 10000, 15000, 20000] });
+    expect(pointsAxis(7000).top).toBe(7500);
+    expect(pointsAxis(9000).top).toBe(10000);
+    expect(pointsAxis(1930)).toEqual({ top: 2500, ticks: [0, 500, 1000, 1500, 2000, 2500] });
+  });
+  it('always leaves headroom, with 3 to 6 steps and at most about half empty', () => {
+    for (let max = 37; max < 200000; max = Math.round(max * 1.13)) {
+      const { top, ticks } = pointsAxis(max);
+      expect(top).toBeGreaterThan(max);
+      expect(ticks.length - 1).toBeGreaterThanOrEqual(3);
+      expect(ticks.length - 1).toBeLessThanOrEqual(6);
+      expect(top / max).toBeLessThan(1.6);
+    }
+  });
+  it('handles an empty graph', () => {
+    expect(pointsAxis(0).top).toBe(10);
   });
 });

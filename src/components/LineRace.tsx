@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { Profile } from '../lib/types';
-import type { Race } from '../lib/series';
+import { pointsAxis, type Race } from '../lib/series';
 import { fromDay } from '../lib/dates';
 
 const H = 260;
@@ -8,12 +8,6 @@ const M = { top: 18, right: 40, bottom: 28, left: 40 };
 const AV = 22;            // avatar diameter at the line tip
 const DRAW_MS = 1500;
 
-const niceMax = (v: number) => {
-  if (v <= 0) return 10;
-  const mag = 10 ** Math.floor(Math.log10(v));
-  const n = v / mag;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
-};
 
 function xLabel(day: string, race: Race, short: boolean) {
   const d = fromDay(day);
@@ -75,11 +69,10 @@ export function LineRace({ race, profiles, animate, me }: {
   const n = race.xs.length;
   const plotW = Math.max(10, w - M.left - M.right);
   const plotH = H - M.top - M.bottom;
-  const top = niceMax(Math.max(0, ...race.lines.flatMap((l) => l.values)));
+  const { top, ticks: ticksY } = pointsAxis(Math.max(0, ...race.lines.flatMap((l) => l.values)));
   const x = (i: number) => M.left + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
   const y = (v: number) => M.top + plotH - (v / top) * plotH;
 
-  const ticksY = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(top * f));
   const ticksX = useMemo(() => {
     if (n <= 1) return [0];
     const room = Math.max(2, Math.floor(plotW / 64));
@@ -138,7 +131,7 @@ export function LineRace({ race, profiles, animate, me }: {
             {ticksY.map((t) => (
               <g key={t}>
                 <line x1={M.left} x2={M.left + plotW} y1={y(t)} y2={y(t)} className={t === 0 ? 'base' : ''} />
-                <text x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{t}</text>
+                <text x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{t >= 1000 ? `${t / 1000}k` : t}</text>
               </g>
             ))}
             {ticksX.map((i) => (

@@ -86,3 +86,29 @@ export function dailyRankRace(
   }
   return { xs: days.map((d) => d.day), places: shown.length, lines };
 }
+
+/**
+ * Y axis for the points graph: gridlines a round gap apart (1, 2, 2.5 or 5 × a power of ten), with the
+ * top at the first gridline above the highest value plus a little headroom. Of the gaps giving 3 to 6
+ * steps, the one with the lowest top wins, then the fewest gridlines.
+ * 5,400 → top 6,000 (every 2,000); 15,000 → 20,000 (every 5,000); 1,930 → 2,500 (every 500).
+ */
+export function pointsAxis(max: number): { top: number; ticks: number[] } {
+  if (!(max > 0)) return { top: 10, ticks: [0, 5, 10] };
+  const want = max * 1.04;
+  const base = Math.floor(Math.log10(want / 6));
+  let best: { top: number; step: number } | undefined;
+  for (let k = base; k <= base + 1; k++) {
+    for (const m of [1, 2, 2.5, 5]) {
+      const step = m * 10 ** k;
+      const top = Math.ceil(want / step) * step;
+      const steps = Math.round(top / step);
+      if (steps < 3 || steps > 6) continue;
+      if (!best || top < best.top || (top === best.top && step > best.step)) best = { top, step };
+    }
+  }
+  const { top, step } = best ?? { top: want, step: want / 4 };
+  const ticks: number[] = [];
+  for (let t = 0; t <= top + step / 2; t += step) ticks.push(Math.round(t));
+  return { top, ticks };
+}
