@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { getGame } from '@shared/games';
+import type { Profile, Score } from '../lib/types';
+import type { Ranked } from '../lib/standings';
+import { MIN_PLAYS, formatAvg, gameStats, ordinal } from '../lib/gameStats';
+import { Avatar, Medal, gameVars } from './ui';
+
+/** Scrolling this far after flipping turns the card all the way back to today's scores. */
+const SCROLL_TO_FLIP_BACK = 80;
+
+const reducedMotion = () => {
+  try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+};
+
+/**
+ * One game in "Game by game": today's board on the front, all-time stats for the league on the back.
+ * Tap anywhere but the game's link to flip. Once flipped, scrolling turns the card back in step with
+ * the scroll (all the way after SCROLL_TO_FLIP_BACK px); stop partway and it settles on whichever side
+ * is closer. With reduced motion the sides swap instantly.
+ */
+export function GameCard({ gameId, board, memberCount, scores, memberIds, profiles, me, defaultFlipped = false }: {
+  gameId: string; board: Ranked[]; memberCount: number;
+  scores: Score[]; memberIds: string[]; profiles: Map<string, Profile>; me: string; defaultFlipped?: boolean;
+}) {
+  const g = getGame(gameId);
+  const [turn, setTurn] = useState(defaultFlipped ? 1 : 0); // 0 = today's board, 1 = stats
+  const [scrubbing, setScrubbing] = useState(false);       // following the scroll: no CSS transition
+  const anchor = useRef(0);                                // scroll position the card last settled at
+  const open = turn > 0;
+  // Worked out up front so the back is laid out (and the card sized to fit it) before the first flip.
+  const stats = useMemo(() => gameStats(scores, memberIds, gameId, me), [scores, memberIds, gameId, me]);
+
+  useEffect(() => {
+    if (!open) return;
+    anchor.current = window.scrollY;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      const moved = Math.abs(window.scrollY - anchor.current) / SCROLL_TO_FLIP_BACK;
+      clearTimeout(idle);
+      if (moved >= 1) { setScrubbing(false); setTurn(0); return; }
+      if (reducedMotion()) return;
+      setScrubbing(true);
+      setTurn(1 - moved);
+      // Scrolling stopped partway: settle on the nearer side.
+      idle = setTimeout(() => {
+        setScrubbing(false);
+        setTurn((t) => {
+          if (t >= 0.5) { anchor.current = window.scrollY; return 1; }
+          return 0;
+        });
+      }, 160);
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => { removeEventListener('scroll', onScroll); clearTimeout(idle); };
+  }, [open]);
+
+  if (!g) return null;
+  const toggle = () => { setScrubbing(false); setTurn((t) => (t > 0 ? 0 : 1)); };
+  const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a')) toggle(); };
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); toggle(); }
+  };
+  const name = (id?: string) => (id ? profiles.get(id)?.display_name ?? '–' : '–');
+
+  return (
+    <div className="flip-card" style={gameVars(g)}>
+      <div
+        className={`flip-inner ${scrubbing || reducedMotion() ? 'scrub' : ''}`}
+        style={{ transform: `rotateY(${turn * 180}deg)` }}
+        role="button" tabIndex={0} aria-pressed={open}
+        aria-label={open ? `${g.name} stats. Activate to show today’s scores.` : `${g.name} today. Activate to show stats.`}
+        onClick={onClick} onKeyDown={onKey}
+      >
+        <article className={`board flip-face motif-${g.theme.motif}`} aria-hidden={turn >= 0.5}>
+          <header>
+            <a href={g.url} target="_blank" rel="noreferrer"><span aria-hidden>{g.emoji}</span> {g.name}</a>
+            <span className="board-count">{board.length}/{memberCount}</span>
+          </header>
+          {board.length === 0 ? <p className="board-empty">Nobody yet.</p> : (
+            <ol>
+              {board.map(({ score, rank }, i) => (
+                <li key={score.id} className="slide-in" style={{ animationDelay: `${i * 0.06}s` }}>
+                  <Medal rank={rank} />
+                  <Avatar profile={profiles.get(score.user_id)} size={24} />
+                  <span className="bn">{profiles.get(score.user_id)?.display_name}</span>
+                  <span className={`bs ${score.failed ? 'failed' : ''}`}>{score.display}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </article>
+
+        <article className={`board flip-face flip-back motif-${g.theme.motif}`} aria-hidden={turn < 0.5}>
+          <header>
+            <span className="board-title"><span aria-hidden>{g.emoji}</span> {g.name}</span>
+            <button type="button" className="flip-back-btn" tabIndex={open ? 0 : -1}
+              aria-label="Back to today’s scores" onClick={(e) => { e.stopPropagation(); toggle(); }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+                <path d="M9 14 4 9l5-5" />
+                <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+              </svg>
+            </button>
+          </header>
+          <dl className="stat-rows">
+            <div><dt><span aria-hidden>📈</span> Best average</dt><dd className="who-cell">{name(stats.bestAvg?.userId)}</dd><dd className="val">{stats.bestAvg ? formatAvg(gameId, stats.bestAvg.avg) : '–'}</dd></div>
+            <div><dt><span aria-hidden>🏆</span> Record</dt><dd className="who-cell">{name(stats.record?.user_id)}</dd><dd className="val">{stats.record?.display ?? '–'}</dd></div>
+            <div><dt><span aria-hidden>🥇</span> Most wins</dt><dd className="who-cell">{name(stats.mostWins?.userId)}</dd><dd className="val">{stats.mostWins?.wins ?? '–'}</dd></div>
+          </dl>
+          <div className="stat-you">
+            <span className="you-name"><span aria-hidden>{profiles.get(me)?.avatar}</span> {profiles.get(me)?.display_name}</span>
+            {stats.me.played === 0 ? <span className="you-stats"><span className="you-stat">not played yet</span></span> : (
+              <span className="you-stats">
+                <span className="you-stat"><small>avg</small> {formatAvg(gameId, stats.me.avg!)}</span>
+                <span className="you-stat"><small>best</small> {stats.me.best?.display}</span>
+                <span className="you-stat">{stats.me.rank ? <>{ordinal(stats.me.rank)} <small>by avg</small></> : <small>{MIN_PLAYS - stats.me.played} more to rank</small>}</span>
+              </span>
+            )}
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+}

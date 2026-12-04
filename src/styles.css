@@ -407,14 +407,52 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .board { border-radius: var(--r-lg); padding: 14px; display: grid; gap: 8px; align-content: start; }
 .board header { display: flex; align-items: center; justify-content: space-between; }
-.board header a { font: 800 1.1rem var(--f-display); text-decoration: none; }
+.board header a, .board-title { font: 800 1.1rem var(--f-display); text-decoration: none; }
 .board-count { font: 700 .8rem var(--f-mono); opacity: .8; }
 .board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .board li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--g-fg) 10%, transparent); }
 .board .bn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .board .bs { font: 700 .9rem var(--f-mono); font-variant-numeric: tabular-nums; }
 .board .bs.failed { text-decoration: line-through; opacity: .7; }
-.board .x { border: 0; background: transparent; color: inherit; opacity: .6; font-size: 1.1rem; cursor: pointer; padding: 0 4px; }
+.board header { min-height: 34px; }
+
+/* Game by game cards flip to all-time stats: tap to turn, scroll to turn back (see GameCard). */
+.flip-card { perspective: 1100px; }
+.flip-inner {
+  display: grid; height: 100%; cursor: pointer; border-radius: var(--r-lg);
+  transform-style: preserve-3d; transition: transform .55s cubic-bezier(.3, .75, .25, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.flip-inner.scrub { transition: none; }
+.flip-face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+.flip-back-btn {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; cursor: pointer;
+  color: var(--g-fg); background: color-mix(in srgb, var(--g-fg) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--g-fg) 28%, transparent);
+  transition: transform .2s ease, background .2s ease;
+}
+.flip-back-btn:hover { background: color-mix(in srgb, var(--g-fg) 22%, transparent); transform: rotate(-20deg); }
+.flip-back-btn:active { transform: scale(.9) rotate(-20deg); }
+.flip-back-btn svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.stat-rows { margin: 0; display: grid; gap: 6px; }
+.stat-rows > div {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--g-fg) 10%, transparent);
+}
+.stat-rows dt { font-size: .82rem; font-weight: 600; opacity: .85; white-space: nowrap; }
+.stat-rows dd { margin: 0; }
+.stat-rows .who-cell { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.stat-rows .val { font: 700 .9rem var(--f-mono); font-variant-numeric: tabular-nums; }
+/* The viewer's own line: their emoji and name on the left, their numbers spread across the right. */
+.stat-you {
+  display: flex; align-items: center; gap: 12px; margin-top: 2px; padding: 10px 2px 0;
+  border-top: 1px solid color-mix(in srgb, var(--g-fg) 22%, transparent);
+}
+.you-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.you-stats { flex: 1; display: flex; justify-content: flex-end; gap: 16px; padding-left: 12px; }
+.you-stat { font: 700 .88rem var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.you-stat small { font: 600 .72rem var(--f-body); opacity: .75; }
 .board-empty { opacity: .7; font-size: .9rem; }
 .slide-in { animation: rise .35s ease both; }
 .waiting { margin-top: 10px; color: var(--muted); font-size: .9rem; }

@@ -4,13 +4,14 @@ import { getGame } from '@shared/games';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import {
-  deleteLeague, deleteScore, getLeague, leagueMembers, removeMember, scoresFor, updateLeague,
+  deleteLeague, getLeague, leagueMembers, removeMember, scoresFor, updateLeague,
 } from '../lib/api';
 import { PERIODS, addDays, periodRange, prettyDay, today, type Period } from '../lib/dates';
 import { PLACE_HISTORY_DAYS, dayBoards, standings } from '../lib/standings';
 import { dailyRankRace, firstScoreDay, pointsRace } from '../lib/series';
 import { LineRace } from '../components/LineRace';
 import { RankRace } from '../components/RankRace';
+import { GameCard } from '../components/GameCard';
 import { AWARDS, crownHolder, leagueAwards } from '../lib/awards';
 import type { League, Member, Score } from '../lib/types';
 import { Avatar, AwardBadge, CopyButton, Medal, Podium, Shell, Spinner, gameVars } from '../components/ui';
@@ -203,35 +204,10 @@ export default function LeaguePage() {
         <section>
           <h2 className="section-title">Game by game</h2>
           <div className="boards">
-            {games.map((gid) => {
-              const g = getGame(gid);
-              if (!g) return null;
-              const board = boards[gid] ?? [];
-              return (
-                <article key={gid} className={`board motif-${g.theme.motif}`} style={gameVars(g)}>
-                  <header>
-                    <a href={g.url} target="_blank" rel="noreferrer"><span aria-hidden>{g.emoji}</span> {g.name}</a>
-                    <span className="board-count">{board.length}/{members.length}</span>
-                  </header>
-                  {board.length === 0 ? <p className="board-empty">Nobody yet.</p> : (
-                    <ol>
-                      {board.map(({ score, rank }, i) => (
-                        <li key={score.id} className="slide-in" style={{ animationDelay: `${i * 0.06}s` }}>
-                          <Medal rank={rank} />
-                          <Avatar profile={profiles.get(score.user_id)} size={24} />
-                          <span className="bn">{profiles.get(score.user_id)?.display_name}</span>
-                          <span className={`bs ${score.failed ? 'failed' : ''}`}>{score.display}</span>
-                          {score.user_id === me && day === today() && (
-                            <button className="x" aria-label="Remove my score" title="Remove my score"
-                              onClick={async () => { await deleteScore(score.id); setScores((s) => s.filter((x) => x.id !== score.id)); }}>×</button>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </article>
-              );
-            })}
+            {games.map((gid) => (
+              <GameCard key={gid} gameId={gid} board={boards[gid] ?? []} memberCount={members.length}
+                scores={scores} memberIds={memberIds} profiles={profiles} me={me} />
+            ))}
           </div>
           {waiting.length > 0 && day === today() && (
             <p className="waiting">⏳ Still waiting on {waiting.map((m) => profiles.get(m.user_id)?.display_name).join(', ')}</p>
