@@ -1,6 +1,9 @@
 // Dev-only previews (not included in production builds):
 //   /demo?game=maptap            celebration screen
 //   /demo?chart=week|month|all   league graph with fake players (&still skips the draw-in, &since=N fakes a league started N days ago)
+//   /demo?cards                  Game by game cards with fake players (&flipped starts them on the stats side,
+//                                &scroll=N scrolls N px a moment after load, to check they turn back)
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parseShare } from '@shared/games';
 import { scoreAwardKeys } from '../lib/awards';
@@ -9,6 +12,8 @@ import { Celebration } from '../components/Celebration';
 import { LineRace } from '../components/LineRace';
 import { dailyRankRace, pointsRace } from '../lib/series';
 import { RankRace } from '../components/RankRace';
+import { GameCard } from '../components/GameCard';
+import { rankBoard } from '../lib/standings';
 import { addDays, today, weekStart, monthStart } from '../lib/dates';
 import type { Profile } from '../lib/types';
 
@@ -47,6 +52,46 @@ function ChartDemo({ period, still, since }: { period: string; still: boolean; s
   );
 }
 
+function CardsDemo({ flipped, scroll }: { flipped: boolean; scroll: number }) {
+  useEffect(() => {
+    if (!scroll) return;
+    const t = setTimeout(() => scrollTo(0, scroll), 600);
+    return () => clearTimeout(t);
+  }, [scroll]);
+  const end = today();
+  const scores: Score[] = [];
+  let id = 0;
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const make: Record<string, () => { score: number; points: number; display: string; failed?: boolean }> = {
+    wordle: () => { const g = 2 + Math.floor(rnd() * 5); const x = rnd() < 0.08; return { score: x ? 7 : g, points: x ? 0 : [0, 100, 90, 75, 60, 40, 20][g], display: x ? 'X/6' : `${g}/6`, failed: x }; },
+    maptap: () => { const v = Math.round(600 + rnd() * 380); return { score: v, points: v / 10, display: String(v) }; },
+    mini: () => { const v = Math.round(25 + rnd() * 120); return { score: v, points: Math.max(5, 100 - ((v - 20) * 100) / 280), display: `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}` }; },
+  };
+  for (let d = addDays(end, -30); d <= end; d = addDays(d, 1)) {
+    for (const game of Object.keys(make)) {
+      FAKE.forEach((p, k) => {
+        if (rnd() < 0.15 + k * 0.1) return;
+        const v = make[game]();
+        scores.push({ id: ++id, user_id: p.id, game_id: game, day: d, ...v, failed: Boolean(v.failed), puzzle: null, meta: {}, source: 'app', created_at: `${d}T${10 + k}:00:00Z` });
+      });
+    }
+  }
+  const ids = FAKE.map((p) => p.id);
+  const profiles = new Map(FAKE.map((p) => [p.id, p]));
+  return (
+    <div className="page" style={{ paddingTop: 24 }}>
+      <div className="boards">
+        {Object.keys(make).map((g) => (
+          <GameCard key={g} gameId={g} board={rankBoard(scores.filter((s) => s.game_id === g && s.day === end))} memberCount={FAKE.length}
+            scores={scores} memberIds={ids} profiles={profiles} me="me" defaultFlipped={flipped} />
+        ))}
+      </div>
+      <div style={{ height: 1200 }} />
+    </div>
+  );
+}
+
 const SAMPLES: Record<string, string> = {
   maptap: 'www.maptap.gg November 18\n93🏆 87🎉 71😁 99🏆 64🙂\nFinal score: 912',
   krillion: 'Krillion #126 🦐\n360\n\n🫧🏮🐟🏮🦑🦑🐟',
@@ -59,6 +104,7 @@ const SAMPLES: Record<string, string> = {
 
 export default function Demo() {
   const [p] = useSearchParams();
+  if (p.has('cards')) return <CardsDemo flipped={p.has('flipped')} scroll={Number(p.get('scroll') ?? 0)} />;
   if (p.get('chart')) return <ChartDemo period={p.get('chart')!} still={p.has('still')} since={p.get('since') ? Number(p.get('since')) : null} />;
   const game = p.get('game') ?? 'maptap';
   const r = parseShare(SAMPLES[game] ?? SAMPLES.maptap)!;
