@@ -350,9 +350,36 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .award-text { display: grid; min-width: 0; }
 .award-text strong { font: 800 1rem var(--f-display); }
 .award-text span { font-size: .82rem; opacity: .8; }
-.award-feed { display: grid; gap: 8px; }
-.award-row { display: flex; align-items: center; gap: 10px; }
-.award-row .award { flex: 1; }
+/* Awards this week: a swipeable row of small cards. The row bleeds to the screen edges and the next card peeks in. */
+.award-carousel { margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); }
+.award-track {
+  position: relative; display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: max(16px, env(safe-area-inset-left, 0px));
+  padding: 4px max(16px, env(safe-area-inset-left, 0px)) 8px; scrollbar-width: none;
+}
+.award-track::-webkit-scrollbar { display: none; }
+.award-card {
+  flex: 0 0 min(72%, 280px); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px;
+  min-height: 156px; padding: 14px 16px; border-radius: var(--r-lg);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.award-card.tone-gold { background: linear-gradient(135deg, #FFF3C4, #FFE08A); color: #3A2A00; border-color: #F2C94C; }
+.award-card.tone-fire { background: linear-gradient(135deg, #FFE0CF, #FFB894); color: #3D1504; border-color: #FF9A62; }
+.award-card.tone-shame { background: var(--surface-2); border-style: dashed; }
+.ac-top { display: flex; align-items: center; gap: 10px; }
+.ac-emoji { font-size: 1.9rem; line-height: 1; }
+.ac-title { font: 800 1.05rem/1.15 var(--f-display); letter-spacing: -.01em; }
+.ac-winner { display: flex; align-items: center; gap: 6px; font-weight: 700; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-desc {
+  font-size: .82rem; line-height: 1.3; opacity: .8; min-height: 2.6em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ac-meta { margin-top: auto; font: 600 .7rem var(--f-mono); letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
+.award-dots { display: flex; justify-content: center; gap: 2px; margin-top: 6px; }
+.award-dots button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; transition: width .25s ease; }
+.award-dots button::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--line); transition: width .25s ease, background .25s ease; }
+.award-dots button.on { width: 26px; }
+.award-dots button.on::before { width: 18px; background: var(--accent); }
 .cabinet { display: grid; gap: 10px; }
 .shelf { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .shelf-items { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -418,16 +445,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 /* Game by game cards flip to all-time stats: tap to turn, scroll to turn back (see GameCard). */
 .flip-card { perspective: 1100px; }
-/* A little settle wobble each time a card lands on either side, like a card dropped on a table. */
-.flip-card.landed { animation: card-land .5s cubic-bezier(.3, .6, .4, 1); }
-@keyframes card-land {
-  0% { transform: none; }
-  25% { transform: rotate(-1.6deg) scale(1.012); }
-  50% { transform: rotate(1.1deg); }
-  75% { transform: rotate(-.45deg); }
-  100% { transform: none; }
-}
-@media (prefers-reduced-motion: reduce) { .flip-card.landed { animation: none; } }
 /* Every card in a league is the same height: one 36px row per slot (members up to 6, plus the "+N" line),
    or the stats back (238px), whichever is taller. Rows are a fixed height so the sum is exact. */
 .flip-inner {

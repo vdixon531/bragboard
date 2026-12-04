@@ -23,8 +23,7 @@ const reducedMotion = () => {
  * Tap anywhere but the game's link to flip. Once flipped, scrolling turns the card back with the scroll
  * (all the way after SCROLL_TO_FLIP_BACK px): the scroll sets where the card should be, and it glides
  * there frame by frame, so it moves slowly with a slow scroll and never snaps. Stop partway and it
- * glides to whichever side is closer. Landing on either side plays a small jiggle. With reduced motion
- * the sides swap instantly, with no jiggle.
+ * glides to whichever side is closer. With reduced motion the sides swap instantly.
  *
  * Every card in a league is the same height, front and back: room for one row per member (up to
  * CARD_ROWS, plus a "+N" line in bigger leagues) or the stats back, whichever is taller. The front lists
@@ -41,8 +40,6 @@ export function GameCard({ gameId, board, scores, memberIds, profiles, me, defau
   const shown = useRef(turn);                              // where the card is drawn right now
   const target = useRef(turn);                             // where the scroll wants it
   const frame = useRef(0);
-  const [jiggling, setJiggling] = useState(false);         // the little wobble after landing on a side
-  const land = () => { if (!reducedMotion()) setJiggling(true); };
   const open = turn > 0;
   // Worked out up front so the back is laid out (and the card sized to fit it) before the first flip.
   const stats = useMemo(() => gameStats(scores, memberIds, gameId, me), [scores, memberIds, gameId, me]);
@@ -51,13 +48,11 @@ export function GameCard({ gameId, board, scores, memberIds, profiles, me, defau
   // Ease the drawn angle toward the target a little each frame until it arrives.
   const glide = () => {
     cancelAnimationFrame(frame.current);
-    const moving = shown.current !== target.current;
     const step = () => {
       const gap = target.current - shown.current;
       shown.current = Math.abs(gap) < 0.002 ? target.current : shown.current + gap * GLIDE;
       setTurn(shown.current);
       if (shown.current !== target.current) frame.current = requestAnimationFrame(step);
-      else if (moving && (shown.current === 0 || shown.current === 1)) land();
     };
     frame.current = requestAnimationFrame(step);
   };
@@ -106,15 +101,13 @@ export function GameCard({ gameId, board, scores, memberIds, profiles, me, defau
   const name = (id?: string) => (id ? profiles.get(id)?.display_name ?? '–' : '–');
 
   return (
-    <div className={`flip-card ${jiggling ? 'landed' : ''}`} style={gameVars(g)}
-      onAnimationEnd={(e) => { if (e.target === e.currentTarget) setJiggling(false); }}>
+    <div className="flip-card" style={gameVars(g)}>
       <div
         className={`flip-inner ${scrubbing || reducedMotion() ? 'scrub' : ''}`}
         style={{ transform: `rotateY(${turn * 180}deg)`, '--slots': front.slots } as CSSProperties}
         role="button" tabIndex={0} aria-pressed={open}
         aria-label={open ? `${g.name} stats. Activate to show today’s scores.` : `${g.name} today. Activate to show stats.`}
         onClick={onClick} onKeyDown={onKey}
-        onTransitionEnd={(e) => { if (e.target === e.currentTarget && e.propertyName === 'transform') land(); }}
       >
         <article className={`board flip-face motif-${g.theme.motif}`} aria-hidden={turn >= 0.5}>
           <header>

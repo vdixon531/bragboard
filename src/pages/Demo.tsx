@@ -4,6 +4,7 @@
 //   /demo?cards                  Game by game cards with fake players (&flipped starts them on the stats side,
 //                                &scroll=N scrolls N px a moment after load, to check they turn back,
 //                                &members=N for a league of 2-10, &posted=K for only K posters today)
+//   /demo?awards                 Awards this week carousel with fake winners (&from=N starts at the Nth)
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parseShare } from '@shared/games';
@@ -14,6 +15,8 @@ import { LineRace } from '../components/LineRace';
 import { dailyRankRace, pointsRace } from '../lib/series';
 import { RankRace } from '../components/RankRace';
 import { GameCard } from '../components/GameCard';
+import { AwardCarousel } from '../components/AwardCarousel';
+import type { Award } from '../lib/awards';
 import { rankBoard } from '../lib/standings';
 import { addDays, today, weekStart, monthStart } from '../lib/dates';
 import type { Profile } from '../lib/types';
@@ -108,6 +111,23 @@ function CardsDemo({ flipped, scroll, members, postedToday }: { flipped: boolean
   );
 }
 
+function AwardsDemo({ from }: { from: number }) {
+  const end = today();
+  const list: [string, string, number, string?][] = [
+    ['crown', 'me', 0], ['atlas', 'c', 0, 'maptap'], ['disconnected', 'b', 1, 'connections'],
+    ['streak7', 'd', 1], ['ace', 'e', 2, 'wordle'], ['kiddie', 'me', 3, 'krillion'], ['sweep', 'c', 4],
+  ];
+  const awards: Award[] = [...list.slice(from), ...list.slice(0, from)].map(([key, userId, ago, gameId]) => ({ id: `${key}|${userId}`, key, userId, day: addDays(end, -ago), gameId }));
+  return (
+    <div className="page" style={{ paddingTop: 24 }}>
+      <section>
+        <h2 className="section-title">Awards this week</h2>
+        <AwardCarousel awards={awards} profiles={new Map(FAKE.map((p) => [p.id, p]))} />
+      </section>
+    </div>
+  );
+}
+
 const SAMPLES: Record<string, string> = {
   maptap: 'www.maptap.gg November 18\n93🏆 87🎉 71😁 99🏆 64🙂\nFinal score: 912',
   krillion: 'Krillion #126 🦐\n360\n\n🫧🏮🐟🏮🦑🦑🐟',
@@ -120,6 +140,7 @@ const SAMPLES: Record<string, string> = {
 
 export default function Demo() {
   const [p] = useSearchParams();
+  if (p.has('awards')) return <AwardsDemo from={Number(p.get('from') ?? 0)} />;
   if (p.has('cards')) {
     return <CardsDemo flipped={p.has('flipped')} scroll={Number(p.get('scroll') ?? 0)}
       members={Number(p.get('members') ?? 5)} postedToday={p.get('posted') === null ? null : Number(p.get('posted'))} />;

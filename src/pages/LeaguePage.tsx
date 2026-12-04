@@ -12,9 +12,10 @@ import { dailyRankRace, firstScoreDay, pointsRace } from '../lib/series';
 import { LineRace } from '../components/LineRace';
 import { RankRace } from '../components/RankRace';
 import { GameCard } from '../components/GameCard';
+import { AwardCarousel } from '../components/AwardCarousel';
 import { AWARDS, crownHolder, leagueAwards } from '../lib/awards';
 import type { League, Member, Score } from '../lib/types';
-import { Avatar, AwardBadge, CopyButton, Medal, Podium, Shell, Spinner, gameVars } from '../components/ui';
+import { Avatar, CopyButton, Medal, Podium, Shell, Spinner, gameVars } from '../components/ui';
 import { GamePicker, ThemePicker } from './NewLeague';
 
 export default function LeaguePage() {
@@ -214,14 +215,7 @@ export default function LeaguePage() {
       <section>
         <h2 className="section-title">Awards this week</h2>
         {recentAwards.length === 0 ? <p className="muted">No awards yet. Crowns, streaks and sweeps show up here.</p> : (
-          <div className="award-feed">
-            {recentAwards.map((a) => (
-              <div key={a.id} className="award-row">
-                <Avatar profile={profiles.get(a.userId)} size={32} />
-                <AwardBadge k={a.key} who={<>{profiles.get(a.userId)?.display_name}{a.gameId ? ` · ${getGame(a.gameId)?.name}` : ''} · {prettyDay(a.day)}</>} />
-              </div>
-            ))}
-          </div>
+          <AwardCarousel awards={recentAwards} profiles={profiles} />
         )}
       </section>
 
