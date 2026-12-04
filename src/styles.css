@@ -350,18 +350,24 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .award-text { display: grid; min-width: 0; }
 .award-text strong { font: 800 1rem var(--f-display); }
 .award-text span { font-size: .82rem; opacity: .8; }
-/* Awards this week: a swipeable row of small cards. The row bleeds to the screen edges and the next card peeks in. */
+/* Awards this week: an endless carousel (see AwardCarousel). The centred card is the selected one; cards either
+   side shrink, fade, grey and blur a little by their distance from the centre (--d, set on every scroll frame). */
 .award-carousel { margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); }
 .award-track {
-  position: relative; display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory; scroll-padding-inline: max(16px, env(safe-area-inset-left, 0px));
-  padding: 4px max(16px, env(safe-area-inset-left, 0px)) 8px; scrollbar-width: none;
+  position: relative; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  padding: 6px 0 10px; scrollbar-width: none;
 }
+.award-track.single { justify-content: center; }
 .award-track::-webkit-scrollbar { display: none; }
 .award-card {
-  flex: 0 0 min(72%, 280px); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px;
-  min-height: 156px; padding: 14px 16px; border-radius: var(--r-lg);
+  flex: 0 0 min(66%, 270px); scroll-snap-align: center; display: flex; flex-direction: column; gap: 6px;
+  min-height: 156px; padding: 14px 16px; border-radius: var(--r-lg); cursor: pointer;
   background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow);
+  transform: scale(calc(1 - var(--d, 0) * .1));
+  opacity: calc(1 - var(--d, 0) * .5);
+  filter: grayscale(calc(var(--d, 0) * .7)) blur(calc(var(--d, 0) * 1.2px));
+  will-change: transform, opacity;
 }
 .award-card.tone-gold { background: linear-gradient(135deg, #FFF3C4, #FFE08A); color: #3A2A00; border-color: #F2C94C; }
 .award-card.tone-fire { background: linear-gradient(135deg, #FFE0CF, #FFB894); color: #3D1504; border-color: #FF9A62; }
@@ -453,6 +459,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   height: max(calc(64px + var(--slots, 4) * (var(--row) + var(--row-gap))), 238px);
   transform-style: preserve-3d; transition: transform .9s cubic-bezier(.45, .05, .2, 1);
   -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y; /* sideways swipes come to the card (to flip it); up and down still scrolls the page */
 }
 .flip-inner.scrub { transition: none; }
 .flip-face {
