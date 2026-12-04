@@ -3,7 +3,8 @@
 //   /demo?chart=week|month|all   league graph with fake players (&still skips the draw-in, &since=N fakes a league started N days ago)
 //   /demo?cards                  Game by game cards with fake players (&flipped starts them on the stats side,
 //                                &scroll=N scrolls N px a moment after load, to check they turn back,
-//                                &members=N for a league of 2-10, &posted=K for only K posters today)
+//                                &members=N for a league of 2-10, &posted=K for only K posters today,
+//                                &longname gives "me" a very long name)
 //   /demo?awards                 Awards this week carousel with fake winners (&from=N starts at the Nth)
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -64,8 +65,9 @@ const MORE_FAKE: Profile[] = [
   { id: 'j', display_name: 'Rin', avatar: '🐯', color: '#E67E22', onboarded: true },
 ];
 
-function CardsDemo({ flipped, scroll, members, postedToday }: { flipped: boolean; scroll: number; members: number; postedToday: number | null }) {
-  const people = [...FAKE, ...MORE_FAKE].slice(0, Math.max(2, Math.min(10, members)));
+function CardsDemo({ flipped, scroll, members, postedToday, longName }: { flipped: boolean; scroll: number; members: number; postedToday: number | null; longName: boolean }) {
+  const people = [...FAKE, ...MORE_FAKE].slice(0, Math.max(2, Math.min(10, members)))
+    .map((p) => (longName && p.id === 'me' ? { ...p, display_name: 'Dixon the Magnificent Wordsmith' } : p));
   useEffect(() => {
     if (!scroll) return;
     const t = setTimeout(() => scrollTo(0, scroll), 600);
@@ -80,6 +82,7 @@ function CardsDemo({ flipped, scroll, members, postedToday }: { flipped: boolean
     wordle: () => { const g = 2 + Math.floor(rnd() * 5); const x = rnd() < 0.08; return { score: x ? 7 : g, points: x ? 0 : [0, 100, 90, 75, 60, 40, 20][g], display: x ? 'X/6' : `${g}/6`, failed: x }; },
     maptap: () => { const v = Math.round(600 + rnd() * 380); return { score: v, points: v / 10, display: String(v) }; },
     mini: () => { const v = Math.round(25 + rnd() * 120); return { score: v, points: Math.max(5, 100 - ((v - 20) * 100) / 280), display: `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}` }; },
+    connections: () => { const m = Math.floor(rnd() * 5); const x = m === 4; return { score: m, points: x ? 16 : [100, 80, 60, 40][m], display: x ? '2/4 groups' : m === 0 ? 'Perfect' : `${m} mistake${m === 1 ? '' : 's'}`, failed: x }; },
   };
   for (let d = addDays(end, -30); d <= end; d = addDays(d, 1)) {
     for (const game of Object.keys(make)) {
@@ -143,7 +146,7 @@ export default function Demo() {
   if (p.has('awards')) return <AwardsDemo from={Number(p.get('from') ?? 0)} />;
   if (p.has('cards')) {
     return <CardsDemo flipped={p.has('flipped')} scroll={Number(p.get('scroll') ?? 0)}
-      members={Number(p.get('members') ?? 5)} postedToday={p.get('posted') === null ? null : Number(p.get('posted'))} />;
+      members={Number(p.get('members') ?? 5)} postedToday={p.get('posted') === null ? null : Number(p.get('posted'))} longName={p.has('longname')} />;
   }
   if (p.get('chart')) return <ChartDemo period={p.get('chart')!} still={p.has('still')} since={p.get('since') ? Number(p.get('since')) : null} />;
   const game = p.get('game') ?? 'maptap';

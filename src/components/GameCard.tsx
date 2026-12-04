@@ -122,6 +122,8 @@ export function GameCard({ gameId, board, scores, memberIds, profiles, me, defau
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); toggle(); }
   };
   const name = (id?: string) => (id ? profiles.get(id)?.display_name ?? '–' : '–');
+  // A name cell that shows the full name on long-press or hover if it has to be cut short.
+  const who = (id?: string) => <dd className="who-cell" title={name(id)}>{name(id)}</dd>;
 
   return (
     <div className="flip-card" style={gameVars(g)}>
@@ -147,7 +149,7 @@ export function GameCard({ gameId, board, scores, memberIds, profiles, me, defau
               <li key={userId} className={ranked ? 'slide-in' : 'pending'} style={ranked ? { animationDelay: `${i * 0.06}s` } : undefined}>
                 {ranked ? <Medal rank={ranked.rank} /> : <span className="medal plain" aria-hidden />}
                 <Avatar profile={profiles.get(userId)} size={24} />
-                <span className="bn">{profiles.get(userId)?.display_name}</span>
+                <span className="bn" title={profiles.get(userId)?.display_name}>{profiles.get(userId)?.display_name}</span>
                 {ranked
                   ? <span className={`bs ${ranked.score.failed ? 'failed' : ''}`}>{ranked.score.display}</span>
                   : <span className="bs" aria-label="not played yet">–</span>}
@@ -176,12 +178,12 @@ export function GameCard({ gameId, board, scores, memberIds, profiles, me, defau
             </button>
           </header>
           <dl className="stat-rows">
-            <div><dt><span aria-hidden>📈</span> Best average</dt><dd className="who-cell">{name(stats.bestAvg?.userId)}</dd><dd className="val">{stats.bestAvg ? formatAvg(gameId, stats.bestAvg.avg) : '–'}</dd></div>
-            <div><dt><span aria-hidden>🏆</span> Record</dt><dd className="who-cell">{name(stats.record?.user_id)}</dd><dd className="val">{stats.record?.display ?? '–'}</dd></div>
-            <div><dt><span aria-hidden>🥇</span> Most wins</dt><dd className="who-cell">{name(stats.mostWins?.userId)}</dd><dd className="val">{stats.mostWins?.wins ?? '–'}</dd></div>
+            <div><dt><span aria-hidden>📈</span> Best avg</dt>{who(stats.bestAvg?.userId)}<dd className="val">{stats.bestAvg ? formatAvg(gameId, stats.bestAvg.avg) : '–'}</dd></div>
+            <div><dt><span aria-hidden>🏆</span> Record</dt>{who(stats.record?.user_id)}<dd className="val">{stats.record?.display ?? '–'}</dd></div>
+            <div><dt><span aria-hidden>🥇</span> Most wins</dt>{who(stats.mostWins?.userId)}<dd className="val">{stats.mostWins?.wins ?? '–'}</dd></div>
           </dl>
           <div className="stat-you">
-            <span className="you-name"><span aria-hidden>{profiles.get(me)?.avatar}</span> {profiles.get(me)?.display_name}</span>
+            <span className="you-name" title={profiles.get(me)?.display_name}><span aria-hidden>{profiles.get(me)?.avatar}</span> <span className="you-label">{profiles.get(me)?.display_name}</span></span>
             {stats.me.played === 0 ? <span className="you-stats"><span className="you-stat">not played yet</span></span> : (
               <span className="you-stats">
                 <span className="you-stat"><small>avg</small> {formatAvg(gameId, stats.me.avg!)}</span>
