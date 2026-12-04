@@ -418,6 +418,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 /* Game by game cards flip to all-time stats: tap to turn, scroll to turn back (see GameCard). */
 .flip-card { perspective: 1100px; }
+/* A little settle wobble each time a card lands on either side, like a card dropped on a table. */
+.flip-card.landed { animation: card-land .5s cubic-bezier(.3, .6, .4, 1); }
+@keyframes card-land {
+  0% { transform: none; }
+  25% { transform: rotate(-1.6deg) scale(1.012); }
+  50% { transform: rotate(1.1deg); }
+  75% { transform: rotate(-.45deg); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .flip-card.landed { animation: none; } }
 /* Every card in a league is the same height: one 36px row per slot (members up to 6, plus the "+N" line),
    or the stats back (238px), whichever is taller. Rows are a fixed height so the sum is exact. */
 .flip-inner {
