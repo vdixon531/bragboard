@@ -1,6 +1,6 @@
 import { getGame } from '@shared/games';
 import type { Score } from './types';
-import { rankBoard } from './standings';
+import { rankBoard, type Ranked } from './standings';
 
 /** Plays of a game needed before someone counts for "Best average" or gets an average rank. */
 export const MIN_PLAYS = 5;
@@ -83,3 +83,38 @@ export const ordinal = (n: number) => {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
   return `${n}${s}`;
 };
+
+/** Most player rows a game card's front shows; anyone beyond goes into a "+N" line. */
+export const CARD_ROWS = 6;
+
+export interface CardFront {
+  /** Rows in order: people who've posted (with their place), then people who haven't. */
+  rows: { userId: string; ranked?: Ranked }[];
+  /** Everyone left off, for the "+N" line. */
+  hidden: { userId: string; posted: boolean }[];
+  /** Row slots every card in this league reserves (rows, plus one for the "+N" line), so all cards match. */
+  slots: number;
+}
+
+/**
+ * What a game card's front lists today: the whole league, posters first in rank order, then everyone
+ * else in join order. Capped at CARD_ROWS; if `me` would be cut, my row takes the last place so I always
+ * see myself.
+ */
+export function cardFront(board: Ranked[], memberIds: string[], me: string): CardFront {
+  const posted = new Set(board.map((r) => r.score.user_id));
+  const all = [
+    ...board.map((r) => ({ userId: r.score.user_id, ranked: r as Ranked | undefined })),
+    ...memberIds.filter((u) => !posted.has(u)).map((userId) => ({ userId, ranked: undefined as Ranked | undefined })),
+  ];
+  const over = all.length > CARD_ROWS;
+  let rows = all.slice(0, CARD_ROWS);
+  if (over && !rows.some((r) => r.userId === me)) {
+    const mine = all.find((r) => r.userId === me);
+    if (mine) rows = [...rows.slice(0, CARD_ROWS - 1), mine];
+  }
+  const shown = new Set(rows.map((r) => r.userId));
+  const hidden = all.filter((r) => !shown.has(r.userId)).map((r) => ({ userId: r.userId, posted: Boolean(r.ranked) }));
+  const n = memberIds.length;
+  return { rows, hidden, slots: Math.min(n, CARD_ROWS) + (n > CARD_ROWS ? 1 : 0) };
+}

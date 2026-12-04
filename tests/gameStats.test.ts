@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gameStats, formatAvg, MIN_PLAYS } from '../src/lib/gameStats';
+import { gameStats, formatAvg, MIN_PLAYS, cardFront, CARD_ROWS } from '../src/lib/gameStats';
+import { rankBoard } from '../src/lib/standings';
 import type { Score } from '../src/lib/types';
 
 let id = 0;
@@ -81,5 +82,43 @@ describe('formatAvg', () => {
     expect(formatAvg('mini', 47.6)).toBe('0:48');
     expect(formatAvg('yeastimate', 1609.4)).toBe('1,609');
     expect(formatAvg('plane', 1742)).toBe('1,742 m');
+  });
+});
+
+describe('cardFront', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+  /** Today's board where the given players posted, best first. */
+  const posted = (...users: string[]) => rankBoard(users.map((u, i) => ({ ...wordle(u, day(1), 3), points: 100 - i })));
+
+  it('lists the whole league: posters in rank order, then everyone else in join order', () => {
+    const f = cardFront(posted('p3', 'p1'), ids(4), 'p2');
+    expect(f.rows.map((r) => [r.userId, r.ranked?.rank ?? null])).toEqual([['p3', 1], ['p1', 2], ['p2', null], ['p4', null]]);
+    expect(f.hidden).toEqual([]);
+    expect(f.slots).toBe(4);
+  });
+
+  it('small leagues reserve one slot per member', () => {
+    expect(cardFront([], ids(2), 'p1').slots).toBe(2);
+  });
+
+  it('caps big leagues at CARD_ROWS plus a "+N" line', () => {
+    expect(CARD_ROWS).toBe(6);
+    const f = cardFront(posted('p1', 'p2'), ids(10), 'p1');
+    expect(f.rows).toHaveLength(6);
+    expect(f.hidden.map((h) => h.userId)).toEqual(['p7', 'p8', 'p9', 'p10']);
+    expect(f.hidden.every((h) => !h.posted)).toBe(true);
+    expect(f.slots).toBe(7);
+  });
+
+  it('always shows my row: if I’d be cut, I take the last place', () => {
+    const f = cardFront(posted('p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p9'), ids(10), 'p9');
+    expect(f.rows.map((r) => r.userId)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p9']);
+    expect(f.rows[5].ranked?.rank).toBe(8);
+    expect(f.hidden.map((h) => [h.userId, h.posted])).toEqual([['p6', true], ['p7', true], ['p8', false], ['p10', false]]);
+  });
+
+  it('every card in a league gets the same slot count, however many have posted', () => {
+    const slots = [posted(), posted('p1'), posted('p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8')].map((b) => cardFront(b, ids(8), 'p1').slots);
+    expect(new Set(slots).size).toBe(1);
   });
 });

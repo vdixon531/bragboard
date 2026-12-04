@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { getGame } from '@shared/games';
 import type { Profile, Score } from '../lib/types';
 import type { Ranked } from '../lib/standings';
-import { MIN_PLAYS, formatAvg, gameStats, ordinal } from '../lib/gameStats';
+import { MIN_PLAYS, cardFront, formatAvg, gameStats, ordinal } from '../lib/gameStats';
 import { Avatar, Medal, gameVars } from './ui';
 
 /** Scrolling this far after flipping turns the card all the way back to today's scores. */
@@ -17,9 +17,13 @@ const reducedMotion = () => {
  * Tap anywhere but the game's link to flip. Once flipped, scrolling turns the card back in step with
  * the scroll (all the way after SCROLL_TO_FLIP_BACK px); stop partway and it settles on whichever side
  * is closer. With reduced motion the sides swap instantly.
+ *
+ * Every card in a league is the same height, front and back: room for one row per member (up to
+ * CARD_ROWS, plus a "+N" line in bigger leagues) or the stats back, whichever is taller. The front lists
+ * the whole league so it never looks empty: posters first, then a faded row for everyone yet to play.
  */
-export function GameCard({ gameId, board, memberCount, scores, memberIds, profiles, me, defaultFlipped = false }: {
-  gameId: string; board: Ranked[]; memberCount: number;
+export function GameCard({ gameId, board, scores, memberIds, profiles, me, defaultFlipped = false }: {
+  gameId: string; board: Ranked[];
   scores: Score[]; memberIds: string[]; profiles: Map<string, Profile>; me: string; defaultFlipped?: boolean;
 }) {
   const g = getGame(gameId);
@@ -29,6 +33,7 @@ export function GameCard({ gameId, board, memberCount, scores, memberIds, profil
   const open = turn > 0;
   // Worked out up front so the back is laid out (and the card sized to fit it) before the first flip.
   const stats = useMemo(() => gameStats(scores, memberIds, gameId, me), [scores, memberIds, gameId, me]);
+  const front = useMemo(() => cardFront(board, memberIds, me), [board, memberIds, me]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,7 +71,7 @@ export function GameCard({ gameId, board, memberCount, scores, memberIds, profil
     <div className="flip-card" style={gameVars(g)}>
       <div
         className={`flip-inner ${scrubbing || reducedMotion() ? 'scrub' : ''}`}
-        style={{ transform: `rotateY(${turn * 180}deg)` }}
+        style={{ transform: `rotateY(${turn * 180}deg)`, '--slots': front.slots } as CSSProperties}
         role="button" tabIndex={0} aria-pressed={open}
         aria-label={open ? `${g.name} stats. Activate to show today’s scores.` : `${g.name} today. Activate to show stats.`}
         onClick={onClick} onKeyDown={onKey}
@@ -74,20 +79,28 @@ export function GameCard({ gameId, board, memberCount, scores, memberIds, profil
         <article className={`board flip-face motif-${g.theme.motif}`} aria-hidden={turn >= 0.5}>
           <header>
             <a href={g.url} target="_blank" rel="noreferrer"><span aria-hidden>{g.emoji}</span> {g.name}</a>
-            <span className="board-count">{board.length}/{memberCount}</span>
+            <span className="board-count">{board.length}/{memberIds.length}</span>
           </header>
-          {board.length === 0 ? <p className="board-empty">Nobody yet.</p> : (
-            <ol>
-              {board.map(({ score, rank }, i) => (
-                <li key={score.id} className="slide-in" style={{ animationDelay: `${i * 0.06}s` }}>
-                  <Medal rank={rank} />
-                  <Avatar profile={profiles.get(score.user_id)} size={24} />
-                  <span className="bn">{profiles.get(score.user_id)?.display_name}</span>
-                  <span className={`bs ${score.failed ? 'failed' : ''}`}>{score.display}</span>
-                </li>
-              ))}
-            </ol>
-          )}
+          <ol>
+            {front.rows.map(({ userId, ranked }, i) => (
+              <li key={userId} className={ranked ? 'slide-in' : 'pending'} style={ranked ? { animationDelay: `${i * 0.06}s` } : undefined}>
+                {ranked ? <Medal rank={ranked.rank} /> : <span className="medal plain" aria-hidden />}
+                <Avatar profile={profiles.get(userId)} size={24} />
+                <span className="bn">{profiles.get(userId)?.display_name}</span>
+                {ranked
+                  ? <span className={`bs ${ranked.score.failed ? 'failed' : ''}`}>{ranked.score.display}</span>
+                  : <span className="bs" aria-label="not played yet">–</span>}
+              </li>
+            ))}
+            {front.hidden.length > 0 && (
+              <li className="more">
+                <span className="more-faces" aria-hidden>
+                  {front.hidden.slice(0, 4).map((h) => <Avatar key={h.userId} profile={profiles.get(h.userId)} size={20} />)}
+                </span>
+                <span className="bn">+{front.hidden.length} {front.hidden.some((h) => !h.posted) ? 'to play' : 'more'}</span>
+              </li>
+            )}
+          </ol>
         </article>
 
         <article className={`board flip-face flip-back motif-${g.theme.motif}`} aria-hidden={turn < 0.5}>

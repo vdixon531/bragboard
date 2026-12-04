@@ -2,7 +2,8 @@
 //   /demo?game=maptap            celebration screen
 //   /demo?chart=week|month|all   league graph with fake players (&still skips the draw-in, &since=N fakes a league started N days ago)
 //   /demo?cards                  Game by game cards with fake players (&flipped starts them on the stats side,
-//                                &scroll=N scrolls N px a moment after load, to check they turn back)
+//                                &scroll=N scrolls N px a moment after load, to check they turn back,
+//                                &members=N for a league of 2-10, &posted=K for only K posters today)
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parseShare } from '@shared/games';
@@ -52,7 +53,16 @@ function ChartDemo({ period, still, since }: { period: string; still: boolean; s
   );
 }
 
-function CardsDemo({ flipped, scroll }: { flipped: boolean; scroll: number }) {
+const MORE_FAKE: Profile[] = [
+  { id: 'f', display_name: 'Maximiliana Featherstone', avatar: '🦄', color: '#E84393', onboarded: true },
+  { id: 'g', display_name: 'Kai', avatar: '🐙', color: '#00A8A8', onboarded: true },
+  { id: 'h', display_name: 'Noor', avatar: '🦉', color: '#B07D2B', onboarded: true },
+  { id: 'i', display_name: 'Theo', avatar: '🐸', color: '#4CAF50', onboarded: true },
+  { id: 'j', display_name: 'Rin', avatar: '🐯', color: '#E67E22', onboarded: true },
+];
+
+function CardsDemo({ flipped, scroll, members, postedToday }: { flipped: boolean; scroll: number; members: number; postedToday: number | null }) {
+  const people = [...FAKE, ...MORE_FAKE].slice(0, Math.max(2, Math.min(10, members)));
   useEffect(() => {
     if (!scroll) return;
     const t = setTimeout(() => scrollTo(0, scroll), 600);
@@ -70,21 +80,27 @@ function CardsDemo({ flipped, scroll }: { flipped: boolean; scroll: number }) {
   };
   for (let d = addDays(end, -30); d <= end; d = addDays(d, 1)) {
     for (const game of Object.keys(make)) {
-      FAKE.forEach((p, k) => {
+      people.forEach((p, k) => {
         if (rnd() < 0.15 + k * 0.1) return;
         const v = make[game]();
         scores.push({ id: ++id, user_id: p.id, game_id: game, day: d, ...v, failed: Boolean(v.failed), puzzle: null, meta: {}, source: 'app', created_at: `${d}T${10 + k}:00:00Z` });
       });
     }
   }
-  const ids = FAKE.map((p) => p.id);
-  const profiles = new Map(FAKE.map((p) => [p.id, p]));
+  const ids = people.map((p) => p.id);
+  const profiles = new Map(people.map((p) => [p.id, p]));
+  // Early in the day: only the first `postedToday` posters per game have posted yet.
+  const shown = postedToday === null ? scores : scores.filter((s) => {
+    if (s.day !== end) return true;
+    const today = scores.filter((x) => x.day === end && x.game_id === s.game_id);
+    return today.indexOf(s) < postedToday;
+  });
   return (
     <div className="page" style={{ paddingTop: 24 }}>
       <div className="boards">
         {Object.keys(make).map((g) => (
-          <GameCard key={g} gameId={g} board={rankBoard(scores.filter((s) => s.game_id === g && s.day === end))} memberCount={FAKE.length}
-            scores={scores} memberIds={ids} profiles={profiles} me="me" defaultFlipped={flipped} />
+          <GameCard key={g} gameId={g} board={rankBoard(shown.filter((s) => s.game_id === g && s.day === end))}
+            scores={shown} memberIds={ids} profiles={profiles} me="me" defaultFlipped={flipped} />
         ))}
       </div>
       <div style={{ height: 1200 }} />
@@ -104,7 +120,10 @@ const SAMPLES: Record<string, string> = {
 
 export default function Demo() {
   const [p] = useSearchParams();
-  if (p.has('cards')) return <CardsDemo flipped={p.has('flipped')} scroll={Number(p.get('scroll') ?? 0)} />;
+  if (p.has('cards')) {
+    return <CardsDemo flipped={p.has('flipped')} scroll={Number(p.get('scroll') ?? 0)}
+      members={Number(p.get('members') ?? 5)} postedToday={p.get('posted') === null ? null : Number(p.get('posted'))} />;
+  }
   if (p.get('chart')) return <ChartDemo period={p.get('chart')!} still={p.has('still')} since={p.get('since') ? Number(p.get('since')) : null} />;
   const game = p.get('game') ?? 'maptap';
   const r = parseShare(SAMPLES[game] ?? SAMPLES.maptap)!;
