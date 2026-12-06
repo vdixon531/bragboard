@@ -6,6 +6,7 @@
 //                                &members=N for a league of 2-10, &posted=K for only K posters today,
 //                                &longname gives "me" a very long name)
 //   /demo?awards                 Awards this week carousel with fake winners (&from=N starts at the Nth)
+//   /demo?setup&tab=ios|android&step=N   the phone setup walkthrough on step N (1-based)
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parseShare } from '@shared/games';
@@ -16,6 +17,7 @@ import { LineRace } from '../components/LineRace';
 import { dailyRankRace, pointsRace } from '../lib/series';
 import { RankRace } from '../components/RankRace';
 import { GameCard } from '../components/GameCard';
+import { PhoneSetup } from '../components/PhoneSetup';
 import { AwardCarousel } from '../components/AwardCarousel';
 import type { Award } from '../lib/awards';
 import { rankBoard } from '../lib/standings';
@@ -143,6 +145,11 @@ const SAMPLES: Record<string, string> = {
 
 export default function Demo() {
   const [p] = useSearchParams();
+  if (p.has('setup')) {
+    const tab = p.get('tab') === 'android' ? 'android' : 'ios';
+    try { localStorage.setItem(`bb.setupStep.${tab}`, String(Math.max(0, Number(p.get('step') ?? 1) - 1))); } catch { /* ignore */ }
+    return <div className="page" style={{ paddingTop: 24 }}><section className="card stack"><PhoneSetup defaultTab={tab} /></section></div>;
+  }
   if (p.has('awards')) return <AwardsDemo from={Number(p.get('from') ?? 0)} />;
   if (p.has('cards')) {
     return <CardsDemo flipped={p.has('flipped')} scroll={Number(p.get('scroll') ?? 0)}

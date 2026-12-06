@@ -533,9 +533,34 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 /* ---------- me ---------- */
 .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; }
 .steps ul { margin: 6px 0 0; padding-left: 1.1em; }
-.token-box { display: grid; gap: 8px; padding: 14px; border-radius: var(--r); background: var(--surface-2); border: 1px dashed var(--line); }
-.token-box .label { font-weight: 700; font-size: .85rem; }
-.token-box code { font-size: 1rem; word-break: break-all; }
+/* Setup walkthrough (see Walkthrough): one step at a time, a looping clip in a phone frame, one main button. */
+.walk { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 6px 0 2px; }
+.walk-count { color: var(--muted); }
+.walk-title { font: 800 1.35rem var(--f-display); letter-spacing: -.01em; }
+.phone-frame {
+  position: relative; display: grid; place-items: center; overflow: hidden;
+  height: min(400px, 52vh); aspect-ratio: 360 / 780; border-radius: 26px;
+  background: var(--surface-2); border: 6px solid #15171F; box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+.phone-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.phone-icon { font-size: 3.4rem; animation: phone-pulse 2.4s ease-in-out infinite; }
+@keyframes phone-pulse { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.08); opacity: 1; } }
+.clip-bar { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.clip-bar span { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
+.walk-note { max-width: 34ch; color: var(--muted); font-size: .92rem; line-height: 1.4; }
+.walk-note strong { color: var(--ink); }
+.walk-action { min-height: 44px; display: grid; place-items: center; }
+.walk-wait { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+.walk-wait .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: phone-pulse 1.2s ease-in-out infinite; }
+.walk-nav { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.walk-dots { display: flex; gap: 2px; }
+.walk-dots button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.walk-dots button::before { content: ''; width: 7px; height: 7px; border-radius: 999px; background: var(--line); transition: width .25s ease, background .25s ease; }
+.walk-dots button.done::before { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.walk-dots button.on { width: 28px; }
+.walk-dots button.on::before { width: 20px; background: var(--accent); }
+.walk-token { justify-content: space-between; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .phone-icon, .walk-wait .dot { animation: none; } }
 .kv { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 .kv > span { font-weight: 700; font-size: .8rem; }
 .build summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
