@@ -78,7 +78,7 @@ export function PhoneSetup({ defaultTab }: { defaultTab?: 'ios' | 'android' } = 
       ),
     },
     {
-      id: 'share', title: 'Share from your game', icon: '📤',
+      id: 'share', title: 'Share from your game', clip: 'ios-share', icon: '📤',
       note: firstPost
         ? <>✅ Got it! Your {getGame(firstPost.game_id)?.name} {firstPost.display} just posted.</>
         : <>Finish a game, tap <strong>Share</strong>, then <strong>Post To Bragboard</strong>. First time, tap <strong>Always Allow</strong>.</>,
