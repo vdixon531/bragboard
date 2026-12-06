@@ -96,6 +96,14 @@ export async function submitScore(
   );
   return { status: 'posted', score: numeric(saved) };
 }
+/** Your newest score posted by the iOS Shortcut since `since` (ISO time), if any. Setup uses it to confirm the Shortcut works. */
+export async function shortcutPostSince(userId: string, since: string): Promise<Score | null> {
+  const rows = must<Score[]>(
+    await supabase.from('scores').select('*').eq('user_id', userId).eq('source', 'shortcut')
+      .gt('created_at', since).order('created_at', { ascending: false }).limit(1),
+  );
+  return rows[0] ? numeric(rows[0]) : null;
+}
 export async function deleteScore(id: number) {
   must(await supabase.from('scores').delete().eq('id', id));
 }

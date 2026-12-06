@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
-import { getShareToken, rotateShareToken } from '../lib/api';
+import { getGame } from '@shared/games';
+import { getShareToken, rotateShareToken, shortcutPostSince } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { SUPABASE_URL } from '../lib/supabase';
+import type { Score } from '../lib/types';
 import { CopyButton } from './ui';
+import { Walkthrough, type WalkStep } from './Walkthrough';
 
 export const SHORTCUT_URL = 'https://www.icloud.com/shortcuts/95146a631c214708af85ca093db5d342';
 
@@ -12,14 +16,22 @@ export const markPhoneSetupSeen = () => { try { localStorage.setItem(SETUP_KEY, 
 
 interface InstallPrompt extends Event { prompt: () => Promise<void> }
 
+/** When this device started the iPhone setup, so the last step can spot the first post made since. */
+const SINCE_KEY = 'bb.setupSince';
+const setupSince = () => { try { return localStorage.getItem(SINCE_KEY); } catch { return null; } };
+const markSetupStart = () => { try { localStorage.setItem(SINCE_KEY, new Date().toISOString()); } catch { /* ignore */ } };
+const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /** The iPhone / Android instructions for posting from a game's Share button. Used on /setup and Me. */
-export function PhoneSetup() {
+export function PhoneSetup({ defaultTab }: { defaultTab?: 'ios' | 'android' } = {}) {
+  const { session } = useAuth();
   const [token, setToken] = useState<string | null>(null);
-  const [showToken, setShowToken] = useState(false);
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  const [firstPost, setFirstPost] = useState<Score | null>(null);
   const [confirmRotate, setConfirmRotate] = useState(false);
-  const [tab, setTab] = useState<'ios' | 'android'>(isIOS() ? 'ios' : 'android');
+  const [tab, setTab] = useState<'ios' | 'android'>(defaultTab ?? (isIOS() ? 'ios' : 'android'));
   const [installEvt, setInstallEvt] = useState<InstallPrompt | null>(null);
 
   useEffect(() => { getShareToken().then(setToken).catch(() => setToken(null)); }, []);
@@ -29,7 +41,69 @@ export function PhoneSetup() {
     return () => window.removeEventListener('beforeinstallprompt', h);
   }, []);
 
+  // Watch for the first Shortcut post since setup began (checked every few seconds while the page is open).
+  useEffect(() => {
+    const uid = session?.user.id;
+    if (!uid || firstPost) return;
+    const since = setupSince() ?? new Date(Date.now() - 10 * 60_000).toISOString();
+    const check = () => { if (document.visibilityState === 'visible') shortcutPostSince(uid, since).then((s) => s && setFirstPost(s)).catch(() => {}); };
+    check();
+    const t = setInterval(check, 4000);
+    return () => clearInterval(t);
+  }, [session, firstPost]);
+
   const endpoint = `${SUPABASE_URL}/functions/v1/submit-score`;
+  const copyToken = async () => setCopied(token && (await copyText(token)) ? 'yes' : 'no');
+
+  const iosSteps: WalkStep[] = [
+    {
+      id: 'add', title: 'Add the Shortcut', clip: 'ios-add', icon: '➕',
+      note: copied === 'yes' ? 'Your token is copied. You’ll paste it in step 3.'
+        : copied === 'no' ? 'Couldn’t copy your token. Step 3 has a copy button.' : 'Tap the button, then Add Shortcut.',
+      action: (c) => (
+        <a className="btn primary" href={SHORTCUT_URL} target="_blank" rel="noreferrer"
+          onClick={() => { markSetupStart(); void copyToken(); c.nextOnReturn(); }}>Add the Shortcut</a>
+      ),
+    },
+    {
+      id: 'edit', title: 'Open it to edit', clip: 'ios-edit', icon: '✏️',
+      note: <>In Shortcuts, hold <strong>Post To Bragboard</strong>, tap <strong>Edit</strong> and scroll to the token.</>,
+      action: (c) => <button type="button" className="btn primary" onClick={c.next}>Got it</button>,
+    },
+    {
+      id: 'token', title: 'Paste your token', clip: 'ios-token', icon: '📋',
+      note: <>Tap <strong>*INSERT HERE*</strong>, select it all, and paste. Then tap <strong>Done</strong>.</>,
+      action: (c) => (
+        <a className="btn primary" href="shortcuts://" onClick={() => { void copyToken(); c.nextOnReturn(); }}>Copy token &amp; open Shortcuts</a>
+      ),
+    },
+    {
+      id: 'share', title: 'Share from your game', clip: 'ios-share', icon: '📤',
+      note: firstPost
+        ? <>✅ Got it! Your {getGame(firstPost.game_id)?.name} {firstPost.display} just posted.</>
+        : <>Finish a game, tap <strong>Share</strong>, then <strong>Post To Bragboard</strong>. First time, tap <strong>Always Allow</strong>.</>,
+      action: () => (firstPost ? null : <p className="walk-wait" role="status"><span className="dot" /> Waiting for your first post…</p>),
+    },
+  ];
+
+  const androidSteps: WalkStep[] = [
+    {
+      id: 'chrome', title: 'Open Bragboard in Chrome', icon: '🌐',
+      note: 'Chrome is the browser that can add Bragboard to your Share menu.',
+      action: (c) => <button type="button" className="btn primary" onClick={c.next}>I’m in Chrome</button>,
+    },
+    {
+      id: 'install', title: 'Install the app', icon: '📲',
+      note: installEvt ? undefined : <>Chrome menu <strong>⋮</strong> → <strong>Install app</strong> or <strong>Add to Home screen</strong>.</>,
+      action: (c) => (installEvt
+        ? <button type="button" className="btn primary" onClick={async () => { await installEvt.prompt(); c.next(); }}>Install Bragboard</button>
+        : <button type="button" className="btn primary" onClick={c.next}>Done</button>),
+    },
+    {
+      id: 'share', title: 'Share from your game', icon: '📤',
+      note: <>Tap <strong>Share</strong> in your game and pick <strong>Bragboard</strong>. Only a Copy button? Use <strong>Paste from clipboard</strong> in Bragboard.</>,
+    },
+  ];
 
   return (
     <>
@@ -39,44 +113,16 @@ export function PhoneSetup() {
       </div>
 
       {tab === 'android' ? (
-        <ol className="steps">
-          <li>Open Bragboard in <strong>Chrome</strong>.</li>
-          <li>
-            Install it to your home screen.{' '}
-            {installEvt
-              ? <button className="btn primary small" onClick={() => installEvt.prompt()}>Install Bragboard</button>
-              : <>Use the menu (⋮) → <em>Install app</em> or <em>Add to Home screen</em>.</>}
-          </li>
-          <li>Finish a game, tap <strong>Share</strong>, and pick <strong>Bragboard</strong>. Your score posts and the celebration plays.</li>
-          <li className="muted">If a game only offers <em>Copy</em>, open Bragboard and tap <strong>Paste from clipboard</strong>.</li>
-        </ol>
+        <Walkthrough steps={androidSteps} storageKey="bb.setupStep.android" />
       ) : (
         <>
-          <p>iPhones don’t let web apps appear in the share sheet, so Bragboard uses a Shortcut. It takes about a minute.</p>
-
-          <ol className="steps">
-            <li>
-              Copy your posting token below.
-            </li>
-          </ol>
-          <div className="token-box">
-            <span className="label">Your posting token</span>
-            <code className="mono">{token ? (showToken ? token : '•'.repeat(12) + token.slice(-4)) : 'Loading…'}</code>
-            <div className="row gap">
-              <button type="button" className="btn ghost small" onClick={() => setShowToken((v) => !v)}>{showToken ? 'Hide' : 'Show'}</button>
-              {token && <CopyButton text={token} label="Copy token" />}
+          <Walkthrough steps={iosSteps} storageKey="bb.setupStep.ios" />
+          {token && (
+            <div className="row gap walk-token">
+              <span className="muted small">Your posting token is private: anyone with it can post as you.</span>
+              <CopyButton text={token} label="Copy token" />
             </div>
-            <p className="muted small">Keep this private. Anyone with it can post scores as you.</p>
-          </div>
-          <ol className="steps" start={2}>
-            <li>
-              Add the Shortcut:{' '}
-              <a className="btn primary small" href={SHORTCUT_URL} target="_blank" rel="noreferrer">Add the Shortcut</a>
-            </li>
-            <li>Tap <strong>Set Up Shortcut</strong>. When it asks for a token, <strong>replace the placeholder with the token you copied</strong>, then tap <strong>Add Shortcut</strong>.</li>
-            <li>Finish a game → <strong>Share</strong> → scroll the app row to <strong>Post to Bragboard</strong>. A notification tells you it posted.</li>
-            <li className="muted">First time, iOS asks to allow the Shortcut to contact Bragboard. Tap <em>Always Allow</em>.</li>
-          </ol>
+          )}
 
           <details className="build">
             <summary>Build the Shortcut yourself</summary>
@@ -108,9 +154,9 @@ export function PhoneSetup() {
             <button className="btn ghost small" onClick={() => setConfirmRotate(true)}>Get a new token…</button>
           ) : (
             <div className="card warn stack">
-              <p>Your current Shortcut stops working until you paste the new token into it.</p>
+              <p>Your current Shortcut stops working until you paste the new token into it. The new token is copied for you.</p>
               <div className="row gap">
-                <button className="btn primary small" onClick={async () => { setToken(await rotateShareToken()); setConfirmRotate(false); setShowToken(true); }}>Make a new token</button>
+                <button className="btn primary small" onClick={async () => { const t = await rotateShareToken(); setToken(t); setConfirmRotate(false); setCopied((await copyText(t)) ? 'yes' : 'no'); }}>Make a new token</button>
                 <button className="btn ghost small" onClick={() => setConfirmRotate(false)}>Cancel</button>
               </div>
             </div>
